@@ -101,16 +101,14 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		pages, err := s.FindElement("#pages")
+		// Not Element.Text(), because safaridriver does not put line breaks between the list items.
+		var pages []string
+		err := s.ExecuteScript(`return [...document.querySelectorAll("#pages a")].map(a => a.textContent)`, nil, &pages)
 		if err != nil {
 			t.Fatal(err)
 		}
-		text, err := pages.Text()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := "Upload to Me\nUpload to TDD MOOC"; text != want {
-			t.Errorf("pages: got %q, want %q", text, want)
+		if want := []string{"Upload to Me", "Upload to TDD MOOC"}; !slices.Equal(pages, want) {
+			t.Errorf("pages: got %q, want %q", pages, want)
 		}
 
 		link, err := s.FindElement(`#pages a[href="/tdd"]`)
