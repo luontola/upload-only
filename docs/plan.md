@@ -20,7 +20,8 @@ because it contains later decisions.
 - Make logical, atomic commits as you go. One concern for each commit. Do not push unless asked.
 - Use TDD where you can. Unit-test the backend logic thoroughly; it has many edge cases.
 - Write docs and UI text in Simplified Technical English.
-- Dependencies: Go standard library and templ only. Ask before you add any other Go module.
+- Dependencies: Go standard library, templ, and `golang.org/x/net/html` (only in tests).
+  Ask before you add any other Go module.
   No npm, no JS build tools. JS/CSS dependencies are vendored with `scripts/vendor.sh`
   (pinned version + SHA-256), not minified.
 - Minimal vanilla JS. The browser code is ES modules in `web/static/`.
@@ -49,6 +50,7 @@ These were decided with the user. Do not change them without asking.
 | E2E tests | Own minimal W3C WebDriver client (`internal/webdriver`). Server runs in-process in the test. Safari tests run on the macOS host. |
 | Asset caching | `/assets/<content-hash>/...` with `immutable`; dynamic pages `no-store`. (Done.) |
 | Generated code | `*_templ.go` is in `.gitignore`; run `go generate ./...`. |
+| Page tests | Check the page content with one equality comparison of `htmltest.Visualize(html)` (a port of [html-utils](https://github.com/luontola/html-utils) `html-testing2.ts`). Elements without text, such as form controls, get a `data-test-icon` attribute. Check attributes in separate tests. |
 
 ## Configuration (environment variables)
 
