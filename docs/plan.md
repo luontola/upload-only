@@ -292,7 +292,8 @@ Notes for later phases:
 - A zero-size file is complete when it is added.
 - `POST .../files` compares the form exactly, so the client must send all fields (as at create).
 - When a set closes with incomplete files (`CloseIdleSets`, every minute and at startup), their
-  status becomes `incomplete`, but the partial data stays in `.partial/`. Nothing deletes it yet.
+  status becomes `incomplete`, but the partial data stays in `.partial/`. The app never deletes
+  it; the daily email lists it (Phase 5).
 - The free-space check is not atomic with the writes: parallel uploads can go a little below
   `MIN_FREE_BYTES`. Each chunk is checked again, so it stops soon.
 
@@ -339,9 +340,15 @@ Notes for later phases:
    - there is at least one closed set without `notification.sentAt`,
    - **no set is active** (the spec says: wait until all uploads have completed).
    If the server was down at `NOTIFY_TIME`, it sends at the next check after startup.
-3. Email content (plain text is enough; HTML optional): for each set: Upload ID, page title,
-   form fields, files with size, status and MD5, IP, created time. At the end: free disk space
-   on `DATA_DIR` (`syscall.Statfs`) and the total size of the sets in the mail.
+3. Email content (plain text is enough; HTML optional). Near the top, before the details:
+   - free disk space on `DATA_DIR` (`store.DiskFree`),
+   - the total size of all upload sets on disk,
+   - the total size of the sets in this mail,
+   - the incomplete data: each set that has `.partial/` data, with its upload ID and the size
+     of that data, so that the owner can delete it. The app never deletes it automatically.
+
+   Then for each set in the mail: Upload ID, page title, form fields, files with size, status
+   and MD5, IP, created time.
 4. Mailgun: `POST {MAILGUN_API_BASE}/v3/{domain}/messages`, basic auth `api:{key}`, form fields
    `from`, `to`, `subject`, `text`. Plain `net/http`, timeout 30 s.
 5. Only after a 2xx response: set `notification.sentAt` in each meta.json and
