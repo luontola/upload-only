@@ -53,11 +53,11 @@ func TestHomePageListsThePages(t *testing.T) {
 	got := htmltest.Visualize(get(t, "/").Body.String())
 
 	want := htmltest.NormalizeWhitespace("Upload Only " +
-		"Upload Only " +
+		"# Upload Only " +
 		"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
-		"Upload pages " +
-		"  Upload to Me " +
-		"  Upload <Other> " +
+		"## Upload pages " +
+		"* Upload to Me " +
+		"* Upload <Other> " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
@@ -75,12 +75,12 @@ func TestUploadPage(t *testing.T) {
 	}
 	got := htmltest.Visualize(rec.Body.String())
 	want := htmltest.NormalizeWhitespace("Upload to Me " +
-		"Upload to Me " +
-		"Your name [text] " +
-		"Comments (optional) [textarea] " +
+		"# Upload to Me " +
+		"Your name [] " +
+		"Comments (optional) [] " +
 		"Drop files here, or select them: [files] " +
-		"Your uploads " +
-		"  You have not uploaded files yet. " +
+		"## Your uploads " +
+		"You have not uploaded files yet. " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
@@ -91,8 +91,8 @@ func TestUploadPageFormControls(t *testing.T) {
 	got := formControls(t, get(t, "/me").Body.String())
 
 	want := []string{
-		`<input type="text" id="field-name" name="name" maxlength="1000" required="" data-test-icon="[text]"/>`,
-		`<textarea id="field-comments" name="comments" maxlength="1000" data-test-icon="[textarea]"></textarea>`,
+		`<input type="text" id="field-name" name="name" maxlength="1000" required=""/>`,
+		`<textarea id="field-comments" name="comments" maxlength="1000"></textarea>`,
 		`<input type="file" id="files" name="files" multiple="" data-test-icon="[files]"/>`,
 	}
 	if !slices.Equal(got, want) {
@@ -128,10 +128,10 @@ func TestUploadPageWithoutFields(t *testing.T) {
 	}
 	got := htmltest.Visualize(rec.Body.String())
 	want := htmltest.NormalizeWhitespace("Upload <Other> " +
-		"Upload <Other> " +
+		"# Upload <Other> " +
 		"Drop files here, or select them: [files] " +
-		"Your uploads " +
-		"  You have not uploaded files yet. " +
+		"## Your uploads " +
+		"You have not uploaded files yet. " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
@@ -151,7 +151,7 @@ func TestUnknownPageIsNotFound(t *testing.T) {
 			}
 			got := htmltest.Visualize(rec.Body.String())
 			want := htmltest.NormalizeWhitespace("Page not found " +
-				"Page not found " +
+				"# Page not found " +
 				"There is no page at this address. Go to the front page. " +
 				footer)
 			if got != want {

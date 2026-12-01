@@ -49,9 +49,9 @@ templ UploadPage(page *config.Page) {
 					<label for={ fieldID(field) }>{ fieldLabel(field) }</label>
 					switch field.Type {
 						case config.FieldTextarea:
-							<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } data-test-icon="[textarea]"></textarea>
+							<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }></textarea>
 						default:
-							<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } data-test-icon="[text]"/>
+							<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }/>
 					}
 				</p>
 			}

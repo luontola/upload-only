@@ -97,10 +97,24 @@ func TestSmoke(t *testing.T) {
 }
 
 // pageContent returns the visible content of the page in the browser, as htmltest.Visualize shows it.
+// The current values of the form fields are DOM properties, not attributes, so outerHTML
+// does not show them. The script copies them to a clone of the page, and leaves the page as it is.
 func pageContent(t *testing.T, s *webdriver.Session) string {
 	t.Helper()
 	var page string
-	if err := s.ExecuteScript(`return document.documentElement.outerHTML`, nil, &page); err != nil {
+	err := s.ExecuteScript(`
+		const clone = document.documentElement.cloneNode(true);
+		const fields = document.querySelectorAll("input, textarea");
+		const clonedFields = clone.querySelectorAll("input, textarea");
+		fields.forEach((field, i) => {
+			if (field.tagName === "TEXTAREA") {
+				clonedFields[i].textContent = field.value;
+			} else {
+				clonedFields[i].setAttribute("value", field.value);
+			}
+		});
+		return clone.outerHTML;`, nil, &page)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return htmltest.Visualize(page)
@@ -116,11 +130,11 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 
 		got := pageContent(t, s)
 		want := htmltest.NormalizeWhitespace("Upload Only " +
-			"Upload Only " +
+			"# Upload Only " +
 			"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
-			"Upload pages " +
-			"  Upload to Me " +
-			"  Upload to TDD MOOC " +
+			"## Upload pages " +
+			"* Upload to Me " +
+			"* Upload to TDD MOOC " +
 			footer)
 		if got != want {
 			t.Errorf("front page\ngot  %q\nwant %q", got, want)
@@ -136,15 +150,22 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 		if err := s.WaitFor(`return document.title === "Upload to TDD MOOC"`, 5*time.Second); err != nil {
 			t.Fatal(err)
 		}
+		field, err := s.FindElement("#field-studentNumber")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := field.SendKeys("12345"); err != nil {
+			t.Fatal(err)
+		}
 
 		got = pageContent(t, s)
 		want = htmltest.NormalizeWhitespace("Upload to TDD MOOC " +
-			"Upload to TDD MOOC " +
-			"Student number [text] " +
-			"GitHub username [text] " +
+			"# Upload to TDD MOOC " +
+			"Student number [12345] " +
+			"GitHub username [] " +
 			"Drop files here, or select them: [files] " +
-			"Your uploads " +
-			"  You have not uploaded files yet. " +
+			"## Your uploads " +
+			"You have not uploaded files yet. " +
 			footer)
 		if got != want {
 			t.Errorf("upload page\ngot  %q\nwant %q", got, want)
