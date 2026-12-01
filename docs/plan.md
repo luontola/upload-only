@@ -49,7 +49,8 @@ These were decided with the user. Do not change them without asking.
 | Name sanitizing | Allowlist (see Phase 3). |
 | E2E tests | Own minimal W3C WebDriver client (`internal/webdriver`). Server runs in-process in the test. Safari tests run on the macOS host. |
 | Asset caching | `/assets/<content-hash>/...` with `immutable`; dynamic pages `no-store`. (Done.) |
-| Base images | `golang:1-trixie` and `gcr.io/distroless/static-debian13:nonroot` by tag, not by digest, so that each build gets the security updates. The GitHub Actions are pinned to commit SHAs. |
+| Base images | `golang:1-trixie` and `gcr.io/distroless/static-debian13:nonroot` by tag, not by digest, so that each build gets the security updates. |
+| GitHub Actions pinning | [Workflow dependency lockfile](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) `.github/workflows/actions.lock`, made with `gh actions-lock` (on the host: the VM has no `gh` login). Workflows use full version tags (`@v7.0.1`), not SHAs. Never edit the lockfile by hand; run `gh actions-lock` again after you change a `uses:` line. |
 | Generated code | `*_templ.go` is in `.gitignore`; run `go generate ./...`. |
 | Page tests | Check the page content with one equality comparison of `htmltest.Visualize(html)` (a port of [html-utils](https://github.com/luontola/html-utils) `html-testing2.ts`). Write `want` like the page's visual structure: one string for each block, no indentation (the `#` and `*` markers show the structure), wrapped in `htmltest.NormalizeWhitespace(...)`. `Visualize` shows headings as `# `, `## ` …, list items as `* `, and text fields and text areas as `[value]`. Other elements without text (e.g. a file input) get a `data-test-icon` attribute. In e2e tests, `pageContent` copies the live field values into the HTML first. An occasional separate unit test for attributes is OK. |
 
@@ -141,7 +142,8 @@ Do this early, so that each later change can be deployed.
    and manually ("Run workflow" button; publishes only from `main`). Run `go vet` and the unit tests first
    (no e2e in CI for now). Build and push to `ghcr.io/luontola/upload-only` with tags
    `<yyyy-mm-dd>.<github.run_number>` (date in UTC) and `latest`. `permissions: contents: read,
-   packages: write`. Pin every action to a full commit SHA, with the version in a comment.
+   packages: write`. Lock the actions with
+   `gh actions-lock` (see "GitHub Actions pinning" in Decisions).
 4. Building the image locally needs the devvm `docker` layer (`devvm layer add docker`, which
    remakes the VM — warn the user first, because it loses non-home state such as the browsers;
    run `./scripts/setup-vm.sh` again afterwards). Or let the user build on the host.
