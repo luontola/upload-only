@@ -10,7 +10,7 @@ because it contains later decisions.
       WebDriver client, e2e smoke test in Chrome, Firefox and Safari)
 - [x] Phase 1: Config, front page, upload pages, session
 - [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
-- [ ] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
+- [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [ ] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [ ] Phase 5: Daily notification email (Mailgun)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
@@ -275,6 +275,26 @@ MD5 of the full file, name collisions, reserved names, free-space refusal (injec
 free-space function), session ownership (another session gets 404), missing/foreign Origin → 403,
 set states with a fake clock (uploading → open → closed; 6 h idle → closed), adding files to an
 open set, 409 for a closed set or a changed form, resume of a matching incomplete file.
+
+### Done
+
+Notes for later phases:
+- Code: `internal/names` (sanitizing, `names.Set` for " (1)" names), `internal/store` (sets, chunks,
+  meta.json, index, `CloseIdleSets`), `web/api.go` (HTTP API).
+- Name sanitizing also keeps Unicode marks (`unicode.IsMark`), so scripts such as Devanagari
+  keep their vowel signs. In folder names, spaces become `_`.
+- Every file in meta.json has an `id` (its index), which the plan's example did not show.
+- Errors are JSON: `{"error": "<code>", "message": "<text for the user>"}`. Codes: `invalid` (400),
+  `no session` (403), `not found` (404), `closed`, `offset` (with `"offset": N`), `busy` (409),
+  `too large` (413), `no space` (507), `internal` (500), and `incomplete chunk` (400) when the
+  request body was cut. The data before the cut is kept, so the client must ask the offset with GET.
+- `PUT` to a complete file at `offset == size` returns the complete result; other offsets give 409.
+- A zero-size file is complete when it is added.
+- `POST .../files` compares the form exactly, so the client must send all fields (as at create).
+- When a set closes with incomplete files (`CloseIdleSets`, every minute and at startup), their
+  status becomes `incomplete`, but the partial data stays in `.partial/`. Nothing deletes it yet.
+- The free-space check is not atomic with the writes: parallel uploads can go a little below
+  `MIN_FREE_BYTES`. Each chunk is checked again, so it stops soon.
 
 ## Phase 4: Upload UI
 
