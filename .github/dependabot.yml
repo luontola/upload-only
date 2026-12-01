@@ -8,3 +8,10 @@ updates:
     cooldown:
       # Wait before taking a new release, so that a compromised release can be found and removed first.
       default-days: 7
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
