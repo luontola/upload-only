@@ -1,0 +1,8 @@
+.git
+.github
+.idea
+.devcontainer
+**/.DS_Store
+tmp
+config.json
+**/*_templ.go

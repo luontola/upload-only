@@ -49,6 +49,7 @@ These were decided with the user. Do not change them without asking.
 | Name sanitizing | Allowlist (see Phase 3). |
 | E2E tests | Own minimal W3C WebDriver client (`internal/webdriver`). Server runs in-process in the test. Safari tests run on the macOS host. |
 | Asset caching | `/assets/<content-hash>/...` with `immutable`; dynamic pages `no-store`. (Done.) |
+| Base images | `golang:1-trixie` and `gcr.io/distroless/static-debian13:nonroot` by tag, not by digest, so that each build gets the security updates. The GitHub Actions are pinned to commit SHAs. |
 | Generated code | `*_templ.go` is in `.gitignore`; run `go generate ./...`. |
 | Page tests | Check the page content with one equality comparison of `htmltest.Visualize(html)` (a port of [html-utils](https://github.com/luontola/html-utils) `html-testing2.ts`). Write `want` like the page's visual structure: one string for each block, no indentation (the `#` and `*` markers show the structure), wrapped in `htmltest.NormalizeWhitespace(...)`. `Visualize` shows headings as `# `, `## ` …, list items as `* `, and text fields and text areas as `[value]`. Other elements without text (e.g. a file input) get a `data-test-icon` attribute. In e2e tests, `pageContent` copies the live field values into the HTML first. An occasional separate unit test for attributes is OK. |
 
@@ -130,9 +131,9 @@ Done. Notes for later phases:
 Do this early, so that each later change can be deployed.
 
 1. `Dockerfile`, multi-stage:
-   - Build: official `golang` image pinned by digest. `go generate ./...`,
+   - Build: `golang:1-trixie` (see "Base images" in Decisions). `go generate ./...`,
      `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"`.
-   - Run: `gcr.io/distroless/static-debian12:nonroot` pinned by digest. Copy the binary only.
+   - Run: `gcr.io/distroless/static-debian13:nonroot`. Copy the binary only.
    - `EXPOSE 8080`, `VOLUME /data`, `ENV DATA_DIR=/data CONFIG_FILE=/data/config.json`.
    - The app imports `time/tzdata`, so `TZ=Europe/Helsinki` works.
 2. `.dockerignore`: `.git`, `tmp`, `.idea`, `*_templ.go`.

@@ -2,6 +2,42 @@
 
 A web page where people can upload multi-gigabyte files. There is no download.
 
+## Running
+
+The Docker image is `ghcr.io/luontola/upload-only`. The tags are `latest` and `<yyyy-mm-dd>.<build number>`.
+The app stores the uploads in `/data`, and reads the page config from `/data/config.json`.
+Make a `config.json` from [config.example.json](config.example.json), and copy it to the volume
+before you start the container:
+
+```sh
+docker create --name upload-only \
+  -p 8080:8080 \
+  -v upload-only-data:/data \
+  -e TZ=Europe/Helsinki \
+  ghcr.io/luontola/upload-only:latest
+docker cp config.json upload-only:/data/config.json
+docker start upload-only
+```
+
+The app runs as user 65532 (`nonroot`). A new named volume gets the correct owner automatically.
+If you use a bind mount (`-v /srv/upload-only:/data`) instead, make the folder writable for that user:
+`sudo chown 65532:65532 /srv/upload-only`.
+
+Environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LISTEN_ADDR` | `:8080` | HTTP listen address |
+| `DATA_DIR` | `/data` in the image | Where the uploads are stored |
+| `CONFIG_FILE` | `/data/config.json` in the image | The page config |
+| `TRUSTED_PROXIES` | (empty) | Comma-separated CIDRs or IP addresses of the reverse proxies. The app reads `X-Forwarded-For` and `X-Forwarded-Proto` only from these. |
+| `TZ` | UTC | Time zone for the upload IDs and the daily email, e.g. `Europe/Helsinki` |
+
+The app does not use HTTPS itself. Put it behind a reverse proxy that handles HTTPS,
+and set `TRUSTED_PROXIES` to the proxy's address.
+
+To build the image locally: `docker build --pull -t upload-only .`
+
 ## Development
 
 The app is developed in a [devvm](https://github.com/devvmhq/devvm) VM, with Claude Code running inside the VM.
