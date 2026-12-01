@@ -9,7 +9,7 @@ because it contains later decisions.
 - [x] Phase 0: Development environment (devvm, Go/templ skeleton, vendored htmx + Simple.css,
       WebDriver client, e2e smoke test in Chrome, Firefox and Safari)
 - [x] Phase 1: Config, front page, upload pages, session
-- [ ] Phase 2: Packaging (Dockerfile, GitHub Action)
+- [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
 - [ ] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [ ] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [ ] Phase 5: Daily notification email (Mailgun)
@@ -148,6 +148,10 @@ Do this early, so that each later change can be deployed.
    (see `docs/devvm.md`), so the user must run `devvm update`, which remakes the VM and loses
    non-home state such as the browsers: run `./scripts/setup-vm.sh` again afterwards.
 5. README: how to run the image (volume, env vars, `TZ`).
+
+Done. Tested in the VM: the image is about 4 MB, amd64 and arm64 both build (amd64 cross-compiled
+without emulation), `TZ=Europe/Helsinki` works, and the README steps (`docker create`, `docker cp`
+config.json, `docker start`) give a `/data` owned by 65532 that the app can write to.
 
 ## Phase 3: Upload backend
 
