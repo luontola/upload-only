@@ -49,15 +49,15 @@ templ UploadPage(page *config.Page) {
 					<label for={ fieldID(field) }>{ fieldLabel(field) }</label>
 					switch field.Type {
 						case config.FieldTextarea:
-							<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }></textarea>
+							<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } data-test-icon="[textarea]"></textarea>
 						default:
-							<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }/>
+							<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } data-test-icon="[text]"/>
 					}
 				</p>
 			}
 			<p id="drop-zone">
 				<label for="files">Drop files here, or select them:</label>
-				<input type="file" id="files" name="files" multiple/>
+				<input type="file" id="files" name="files" multiple data-test-icon="[files]"/>
 			</p>
 		</form>
 		<section id="your-uploads">

@@ -3,10 +3,14 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
+	"golang.org/x/net/html"
+
 	"github.com/luontola/upload-only/internal/config"
+	"github.com/luontola/upload-only/internal/htmltest"
 )
 
 func testPages(t *testing.T) *config.Pages {
@@ -29,14 +33,7 @@ func get(t *testing.T, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
-func assertContains(t *testing.T, body string, want ...string) {
-	t.Helper()
-	for _, w := range want {
-		if !strings.Contains(body, w) {
-			t.Errorf("body does not contain %q:\n%s", w, body)
-		}
-	}
-}
+const footer = "Upload Only · Source code"
 
 func TestHomePage(t *testing.T) {
 	rec := get(t, "/")
@@ -53,12 +50,15 @@ func TestHomePage(t *testing.T) {
 }
 
 func TestHomePageListsThePages(t *testing.T) {
-	body := get(t, "/").Body.String()
+	got := htmltest.Visualize(get(t, "/").Body.String())
 
-	assertContains(t, body,
-		`<a href="https://github.com/luontola/upload-only">`,
-		`<a href="/me">Upload to Me</a>`,
-		`<a href="/other">Upload &lt;Other&gt;</a>`)
+	want := "Upload Only Upload Only " +
+		"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
+		"Upload pages Upload to Me Upload <Other> " +
+		footer
+	if got != want {
+		t.Errorf("page content\ngot  %q\nwant %q", got, want)
+	}
 }
 
 func TestUploadPage(t *testing.T) {
@@ -70,14 +70,47 @@ func TestUploadPage(t *testing.T) {
 	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
 		t.Errorf("Cache-Control: got %q, want no-store", got)
 	}
-	assertContains(t, rec.Body.String(),
-		`<title>Upload to Me</title>`,
-		`<label for="field-name">Your name</label>`,
-		`<input type="text" id="field-name" name="name" maxlength="1000" required>`,
-		`<textarea id="field-comments" name="comments" maxlength="1000"></textarea>`,
-		`<label for="field-comments">Comments (optional)</label>`,
-		`<input type="file" id="files" name="files" multiple>`,
-		`Your uploads`)
+	got := htmltest.Visualize(rec.Body.String())
+	want := "Upload to Me Upload to Me " +
+		"Your name [text] Comments (optional) [textarea] Drop files here, or select them: [files] " +
+		"Your uploads You have not uploaded files yet. " +
+		footer
+	if got != want {
+		t.Errorf("page content\ngot  %q\nwant %q", got, want)
+	}
+}
+
+func TestUploadPageFormControls(t *testing.T) {
+	got := formControls(t, get(t, "/me").Body.String())
+
+	want := []string{
+		`<input type="text" id="field-name" name="name" maxlength="1000" required="" data-test-icon="[text]"/>`,
+		`<textarea id="field-comments" name="comments" maxlength="1000" data-test-icon="[textarea]"></textarea>`,
+		`<input type="file" id="files" name="files" multiple="" data-test-icon="[files]"/>`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("form controls\ngot  %q\nwant %q", got, want)
+	}
+}
+
+// formControls returns the HTML of every input and textarea in the page.
+func formControls(t *testing.T, page string) []string {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result []string
+	for n := range doc.Descendants() {
+		if n.Type == html.ElementNode && (n.Data == "input" || n.Data == "textarea") {
+			var sb strings.Builder
+			if err := html.Render(&sb, n); err != nil {
+				t.Fatal(err)
+			}
+			result = append(result, sb.String())
+		}
+	}
+	return result
 }
 
 func TestUploadPageWithoutFields(t *testing.T) {
@@ -86,7 +119,14 @@ func TestUploadPageWithoutFields(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200", rec.Code)
 	}
-	assertContains(t, rec.Body.String(), `<title>Upload &lt;Other&gt;</title>`)
+	got := htmltest.Visualize(rec.Body.String())
+	want := "Upload <Other> Upload <Other> " +
+		"Drop files here, or select them: [files] " +
+		"Your uploads You have not uploaded files yet. " +
+		footer
+	if got != want {
+		t.Errorf("page content\ngot  %q\nwant %q", got, want)
+	}
 }
 
 func TestUnknownPageIsNotFound(t *testing.T) {
@@ -100,7 +140,13 @@ func TestUnknownPageIsNotFound(t *testing.T) {
 			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
 				t.Errorf("Cache-Control: got %q, want no-store", got)
 			}
-			assertContains(t, rec.Body.String(), "Page not found")
+			got := htmltest.Visualize(rec.Body.String())
+			want := "Page not found Page not found " +
+				"There is no page at this address. Go to the front page. " +
+				footer
+			if got != want {
+				t.Errorf("page content\ngot  %q\nwant %q", got, want)
+			}
 		})
 	}
 }

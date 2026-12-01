@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/luontola/upload-only/internal/config"
+	"github.com/luontola/upload-only/internal/htmltest"
 	"github.com/luontola/upload-only/internal/webdriver"
 	"github.com/luontola/upload-only/web"
 )
@@ -95,20 +96,29 @@ func TestSmoke(t *testing.T) {
 	})
 }
 
+// pageContent returns the visible content of the page in the browser, as htmltest.Visualize shows it.
+func pageContent(t *testing.T, s *webdriver.Session) string {
+	t.Helper()
+	var page string
+	if err := s.ExecuteScript(`return document.documentElement.outerHTML`, nil, &page); err != nil {
+		t.Fatal(err)
+	}
+	return htmltest.Visualize(page)
+}
+
 func TestFrontPageLinksToUploadPages(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, baseURL string) {
 		if err := s.Navigate(baseURL + "/"); err != nil {
 			t.Fatal(err)
 		}
 
-		// Not Element.Text(), because safaridriver does not put line breaks between the list items.
-		var pages []string
-		err := s.ExecuteScript(`return [...document.querySelectorAll("#pages a")].map(a => a.textContent)`, nil, &pages)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := []string{"Upload to Me", "Upload to TDD MOOC"}; !slices.Equal(pages, want) {
-			t.Errorf("pages: got %q, want %q", pages, want)
+		got := pageContent(t, s)
+		want := "Upload Only Upload Only " +
+			"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
+			"Upload pages Upload to Me Upload to TDD MOOC " +
+			"Upload Only · Source code"
+		if got != want {
+			t.Errorf("front page\ngot  %q\nwant %q", got, want)
 		}
 
 		link, err := s.FindElement(`#pages a[href="/tdd"]`)
@@ -122,19 +132,13 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		var fields []string
-		err = s.ExecuteScript(`return [...document.querySelectorAll("#upload-form label")]
-			.map(label => label.textContent + " -> " + document.getElementById(label.htmlFor).outerHTML)`, nil, &fields)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := []string{
-			`Student number -> <input type="text" id="field-studentNumber" name="studentNumber" maxlength="1000" required="">`,
-			`GitHub username -> <input type="text" id="field-githubUsername" name="githubUsername" maxlength="1000" required="">`,
-			`Drop files here, or select them: -> <input type="file" id="files" name="files" multiple="">`,
-		}
-		if !slices.Equal(fields, want) {
-			t.Errorf("fields:\ngot  %q\nwant %q", fields, want)
+		got = pageContent(t, s)
+		want = "Upload to TDD MOOC Upload to TDD MOOC " +
+			"Student number [text] GitHub username [text] Drop files here, or select them: [files] " +
+			"Your uploads You have not uploaded files yet. " +
+			"Upload Only · Source code"
+		if got != want {
+			t.Errorf("upload page\ngot  %q\nwant %q", got, want)
 		}
 	})
 }
