@@ -8,7 +8,7 @@ because it contains later decisions.
 
 - [x] Phase 0: Development environment (devvm, Go/templ skeleton, vendored htmx + Simple.css,
       WebDriver client, e2e smoke test in Chrome, Firefox and Safari)
-- [x] Phase 1: Config, front page, upload pages, session (Safari e2e not yet run on the host)
+- [x] Phase 1: Config, front page, upload pages, session
 - [ ] Phase 2: Packaging (Dockerfile, GitHub Action)
 - [ ] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [ ] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
