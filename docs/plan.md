@@ -317,6 +317,11 @@ Notes for later phases:
      server for the offset (`GET`). On 409, continue from the returned offset. On 507, stop
      and show the message.
    - Warn with `beforeunload` while uploads are in progress.
+   - Cancelling needs a new backend endpoint: `DELETE /api/sets/{uploadId}/files/{id}`. The file
+     gets the status `cancelled`, and its `.partial/` data is deleted. A cancelled file does not
+     keep the set in the `uploading` state, and it is not resumed when the same file is added again.
+     A complete file cannot be cancelled (409). If a `PUT` of the file is in progress, the result
+     is 409 `busy`; the client aborts its own request first.
 2. UI for each file: name, size, `<progress>`, %, speed, remaining time. Plus one row for the
    totals. Speed = moving average over the last ~10 s. Update the DOM at most a few times a second.
 3. "Your uploads": a list of the session's sets (newest first), each with the Upload ID, a
@@ -329,6 +334,11 @@ Notes for later phases:
    drop zone are visible. When the set closes, hide them. Do not show a "until 16:42" time.
    (This replaces the earlier idea that a changed form starts a new set: the form is disabled
    while a set is in use.)
+   A "New upload" button is always visible. It starts a new set: the form fields become enabled
+   (with their values kept, so that they are easy to change) and the list of added files is
+   emptied. The transfers of the earlier set continue.
+   Each file that is not complete can be removed: before the transfer it is only taken off the
+   list, and during or after an interrupted transfer it is cancelled (see `DELETE` below).
    After a page reload, the user continues where they were: the page shows the newest set of the
    session on this page with its form values (disabled), its files and their progress. If the
    set is not closed, the user can add more files or resume incomplete files.
