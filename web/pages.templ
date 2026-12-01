@@ -1,0 +1,31 @@
+package web
+
+templ layout(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title }</title>
+			<link rel="stylesheet" href={ AssetsPath() + "vendor/simple.css" }/>
+			<script type="module" src={ AssetsPath() + "app.js" }></script>
+		</head>
+		<body>
+			<header>
+				<h1>{ title }</h1>
+			</header>
+			<main>
+				{ children... }
+			</main>
+			<footer>
+				<p><a href="https://github.com/luontola/upload-only">Upload Only</a></p>
+			</footer>
+		</body>
+	</html>
+}
+
+templ HomePage() {
+	@layout("Upload Only") {
+		<p>Upload Only is a web app for uploading large files.</p>
+	}
+}
