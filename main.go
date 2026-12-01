@@ -29,7 +29,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           web.NewHandler(web.Options{Pages: pages}),
+		Handler:           web.NewHandler(web.Options{Pages: pages, TrustedProxies: cfg.TrustedProxies}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

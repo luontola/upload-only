@@ -14,6 +14,7 @@ import (
 	"github.com/a-h/templ"
 
 	"github.com/luontola/upload-only/internal/config"
+	"github.com/luontola/upload-only/internal/proxy"
 )
 
 //go:embed static
@@ -29,7 +30,8 @@ func AssetsPath() string {
 
 // Options are the dependencies of the HTTP handler.
 type Options struct {
-	Pages *config.Pages
+	Pages          *config.Pages
+	TrustedProxies proxy.Trusted
 }
 
 func NewHandler(opts Options) http.Handler {
@@ -39,8 +41,11 @@ func NewHandler(opts Options) http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET "+assetsPath, immutable(http.StripPrefix(assetsPath, http.FileServerFS(static))))
-	mux.Handle("GET /{$}", noCache(templ.Handler(HomePage(opts.Pages.Pages))))
-	mux.Handle("GET /{page}", noCache(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	page := func(h http.Handler) http.Handler {
+		return noCache(withSession(opts.TrustedProxies, h))
+	}
+	mux.Handle("GET /{$}", page(templ.Handler(HomePage(opts.Pages.Pages))))
+	mux.Handle("GET /{page}", page(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, ok := opts.Pages.Page(r.PathValue("page"))
 		if !ok {
 			notFound(w, r)
