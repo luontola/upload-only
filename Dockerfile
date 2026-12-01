@@ -15,8 +15,9 @@ FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/upload-only /upload-only
 # A new named volume gets the owner of this folder, so the nonroot user (65532) can write to it.
 COPY --from=build --chown=65532:65532 /out/data /data
-ENV DATA_DIR=/data \
-    CONFIG_FILE=/data/config.json
+# One variable for each ENV line: a test reads these as the defaults that README.md documents.
+ENV DATA_DIR=/data
+ENV CONFIG_FILE=/data/config.json
 VOLUME /data
 EXPOSE 8080
 ENTRYPOINT ["/upload-only"]

@@ -23,13 +23,13 @@ The app runs as user 65532 (`nonroot`). A new named volume gets the correct owne
 If you use a bind mount (`-v /srv/upload-only:/data`) instead, make the folder writable for that user:
 `sudo chown 65532:65532 /srv/upload-only`.
 
-Environment variables:
+Environment variables (with the defaults of the Docker image):
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `LISTEN_ADDR` | `:8080` | HTTP listen address |
-| `DATA_DIR` | `/data` in the image | Where the uploads are stored |
-| `CONFIG_FILE` | `/data/config.json` in the image | The page config |
+| `DATA_DIR` | `/data` | Where the uploads are stored |
+| `CONFIG_FILE` | `/data/config.json` | The page config |
 | `MIN_FREE_BYTES` | `10000000000` | Refuse uploads when the free disk space would go below this |
 | `CHUNK_SIZE` | `16777216` (16 MiB) | Upload chunk size. A reverse proxy must allow request bodies of this size. |
 | `SET_OPEN_DURATION` | `1h` | How long an upload set accepts more files after its last activity |
@@ -80,7 +80,7 @@ and its network is limited to an allowlist. Logins and tokens stay on the host; 
 ```sh
 cp config.example.json config.json   # once: the page config (upload pages and their form fields)
 go generate ./...            # generate the templ code
-go run .                     # start the server at http://localhost:8080
+go run .                     # start the server at http://localhost:8080 (data in ./tmp/data)
 go test ./...                # unit tests
 
 ./scripts/vendor.sh          # download the vendored JS/CSS again (after a version change)

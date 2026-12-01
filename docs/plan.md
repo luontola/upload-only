@@ -74,6 +74,10 @@ These were decided with the user. Do not change them without asking.
 
 Read all config in one place (`internal/config` or `main.go`) and pass it down. No globals.
 
+README.md documents the variables with the Docker image's defaults. `internal/config/docs_test.go`
+checks that the README table, `config.FromEnv` and the Dockerfile's `ENV` lines (one variable on each
+line) agree. Add each new variable to the README table.
+
 ## Phase 1: Config, front page, upload pages, session
 
 1. Page config file. Example `config.example.json` in the repo; `config.json` in `.gitignore`.
