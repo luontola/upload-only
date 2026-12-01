@@ -24,7 +24,7 @@ func main() {
 	}
 	pages, err := config.LoadPages(cfg.ConfigFile)
 	if errors.Is(err, fs.ErrNotExist) {
-		log.Fatalf("%v (for development, copy config.example.json to config.json)", err)
+		log.Fatalf("%v (copy config.example.json to %s, and edit it)", err, cfg.ConfigFile)
 	} else if err != nil {
 		log.Fatal(err)
 	}
