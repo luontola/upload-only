@@ -46,20 +46,47 @@ func find(t *testing.T, s *webdriver.Session, css string) *webdriver.Element {
 
 // click clicks the element like a user. If the layout changes during the click (e.g. htmx
 // replaces the "Your uploads" list), Chrome says "element click intercepted": then try again.
+// If safaridriver says "element not interactable", scroll the element into view and try again.
 func click(t *testing.T, s *webdriver.Session, css string) {
 	t.Helper()
 	var err error
 	for range 10 {
 		err = find(t, s, css).Click()
 		var wdErr *webdriver.Error
-		if !errors.As(err, &wdErr) || wdErr.Code != "element click intercepted" {
+		if !errors.As(err, &wdErr) {
 			break
+		}
+		switch wdErr.Code {
+		case "element click intercepted":
+		case "element not interactable":
+			script[any](t, s, `document.querySelector(arguments[0]).scrollIntoView({block: "center"})`, css)
+		default:
+			t.Fatalf("click %s: %v", css, err)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	if err != nil {
-		t.Fatalf("click %s: %v", css, err)
+		t.Fatalf("click %s: %v\n%s", css, err, describeElement(t, s, css))
 	}
+}
+
+// describeElement tells why an element may not be clickable.
+func describeElement(t *testing.T, s *webdriver.Session, css string) string {
+	t.Helper()
+	return script[string](t, s, `
+		const e = document.querySelector(arguments[0]);
+		const r = e.getBoundingClientRect();
+		const style = getComputedStyle(e);
+		const x = r.left + r.width / 2, y = r.top + r.height / 2;
+		const atCenter = document.elementFromPoint(x, y);
+		return [
+			"element: " + e.outerHTML.slice(0, 200),
+			"disabled: " + e.disabled + ", hidden: " + e.hidden + ", display: " + style.display +
+				", visibility: " + style.visibility + ", pointer-events: " + style.pointerEvents,
+			"rect: " + JSON.stringify(r),
+			"window: " + innerWidth + "x" + innerHeight + ", scroll: " + scrollX + "," + scrollY,
+			"at the center point: " + (atCenter ? atCenter.outerHTML.slice(0, 200) : "nothing"),
+		].join("\n");`, css)
 }
 
 func typeText(t *testing.T, s *webdriver.Session, css, text string) {
