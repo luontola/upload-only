@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"net/http"
+	"time"
 
 	"github.com/luontola/upload-only/internal/proxy"
 )
@@ -17,22 +18,27 @@ var sessionEncoding = base64.RawURLEncoding.Strict()
 
 type sessionKey struct{}
 
+// sessionMaxAge is how long the session cookie lasts after the last page load.
+// It lets the user continue an upload after a browser restart.
+const sessionMaxAge = 7 * 24 * time.Hour
+
 // withSession makes sure that the client has a session cookie, and puts the session ID
-// in the request context. The cookie is a session cookie: it has no expiry time.
+// in the request context. Each page load renews the cookie for sessionMaxAge.
 func withSession(trusted proxy.Trusted, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, ok := sessionFromCookie(r)
 		if !ok {
 			id = newSessionID()
-			http.SetCookie(w, &http.Cookie{
-				Name:     sessionCookie,
-				Value:    id,
-				Path:     "/",
-				HttpOnly: true,
-				Secure:   trusted.IsHTTPS(r),
-				SameSite: http.SameSiteLaxMode,
-			})
 		}
+		http.SetCookie(w, &http.Cookie{
+			Name:     sessionCookie,
+			Value:    id,
+			Path:     "/",
+			MaxAge:   int(sessionMaxAge.Seconds()),
+			HttpOnly: true,
+			Secure:   trusted.IsHTTPS(r),
+			SameSite: http.SameSiteLaxMode,
+		})
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, id)))
 	})
 }

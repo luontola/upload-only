@@ -51,8 +51,8 @@ func TestNewSession(t *testing.T) {
 	if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || c.Secure {
 		t.Errorf("cookie attributes: got %q", rec.Header().Get("Set-Cookie"))
 	}
-	if !c.Expires.IsZero() || c.MaxAge != 0 {
-		t.Errorf("cookie has an expiry: %q", rec.Header().Get("Set-Cookie"))
+	if c.MaxAge != 7*24*60*60 {
+		t.Errorf("Max-Age: got %d, want 7 days: %q", c.MaxAge, rec.Header().Get("Set-Cookie"))
 	}
 }
 
@@ -65,14 +65,15 @@ func TestNewSessionsAreDifferent(t *testing.T) {
 	}
 }
 
-func TestExistingSession(t *testing.T) {
+func TestExistingSessionIsRenewed(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: "AAECAwQFBgcICQoLDA0ODw"})
 
 	rec, seen := serveSession(t, r)
 
-	if c := sessionCookieOf(t, rec); c != nil {
-		t.Errorf("got a new cookie: %q", rec.Header().Get("Set-Cookie"))
+	c := sessionCookieOf(t, rec)
+	if c == nil || c.Value != "AAECAwQFBgcICQoLDA0ODw" || c.MaxAge != 7*24*60*60 {
+		t.Errorf("the cookie was not renewed with the same ID: %q", rec.Header().Get("Set-Cookie"))
 	}
 	if seen != "AAECAwQFBgcICQoLDA0ODw" {
 		t.Errorf("session ID in context: got %q", seen)
