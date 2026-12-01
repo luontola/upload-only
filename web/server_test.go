@@ -52,10 +52,13 @@ func TestHomePage(t *testing.T) {
 func TestHomePageListsThePages(t *testing.T) {
 	got := htmltest.Visualize(get(t, "/").Body.String())
 
-	want := "Upload Only Upload Only " +
+	want := htmltest.NormalizeWhitespace("Upload Only " +
+		"Upload Only " +
 		"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
-		"Upload pages Upload to Me Upload <Other> " +
-		footer
+		"Upload pages " +
+		"  Upload to Me " +
+		"  Upload <Other> " +
+		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
 	}
@@ -71,10 +74,14 @@ func TestUploadPage(t *testing.T) {
 		t.Errorf("Cache-Control: got %q, want no-store", got)
 	}
 	got := htmltest.Visualize(rec.Body.String())
-	want := "Upload to Me Upload to Me " +
-		"Your name [text] Comments (optional) [textarea] Drop files here, or select them: [files] " +
-		"Your uploads You have not uploaded files yet. " +
-		footer
+	want := htmltest.NormalizeWhitespace("Upload to Me " +
+		"Upload to Me " +
+		"Your name [text] " +
+		"Comments (optional) [textarea] " +
+		"Drop files here, or select them: [files] " +
+		"Your uploads " +
+		"  You have not uploaded files yet. " +
+		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
 	}
@@ -120,10 +127,12 @@ func TestUploadPageWithoutFields(t *testing.T) {
 		t.Fatalf("status: got %d, want 200", rec.Code)
 	}
 	got := htmltest.Visualize(rec.Body.String())
-	want := "Upload <Other> Upload <Other> " +
+	want := htmltest.NormalizeWhitespace("Upload <Other> " +
+		"Upload <Other> " +
 		"Drop files here, or select them: [files] " +
-		"Your uploads You have not uploaded files yet. " +
-		footer
+		"Your uploads " +
+		"  You have not uploaded files yet. " +
+		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
 	}
@@ -141,9 +150,10 @@ func TestUnknownPageIsNotFound(t *testing.T) {
 				t.Errorf("Cache-Control: got %q, want no-store", got)
 			}
 			got := htmltest.Visualize(rec.Body.String())
-			want := "Page not found Page not found " +
+			want := htmltest.NormalizeWhitespace("Page not found " +
+				"Page not found " +
 				"There is no page at this address. Go to the front page. " +
-				footer
+				footer)
 			if got != want {
 				t.Errorf("page content\ngot  %q\nwant %q", got, want)
 			}

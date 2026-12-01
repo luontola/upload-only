@@ -106,6 +106,8 @@ func pageContent(t *testing.T, s *webdriver.Session) string {
 	return htmltest.Visualize(page)
 }
 
+const footer = "Upload Only · Source code"
+
 func TestFrontPageLinksToUploadPages(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, baseURL string) {
 		if err := s.Navigate(baseURL + "/"); err != nil {
@@ -113,10 +115,13 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 		}
 
 		got := pageContent(t, s)
-		want := "Upload Only Upload Only " +
+		want := htmltest.NormalizeWhitespace("Upload Only " +
+			"Upload Only " +
 			"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
-			"Upload pages Upload to Me Upload to TDD MOOC " +
-			"Upload Only · Source code"
+			"Upload pages " +
+			"  Upload to Me " +
+			"  Upload to TDD MOOC " +
+			footer)
 		if got != want {
 			t.Errorf("front page\ngot  %q\nwant %q", got, want)
 		}
@@ -133,10 +138,14 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 		}
 
 		got = pageContent(t, s)
-		want = "Upload to TDD MOOC Upload to TDD MOOC " +
-			"Student number [text] GitHub username [text] Drop files here, or select them: [files] " +
-			"Your uploads You have not uploaded files yet. " +
-			"Upload Only · Source code"
+		want = htmltest.NormalizeWhitespace("Upload to TDD MOOC " +
+			"Upload to TDD MOOC " +
+			"Student number [text] " +
+			"GitHub username [text] " +
+			"Drop files here, or select them: [files] " +
+			"Your uploads " +
+			"  You have not uploaded files yet. " +
+			footer)
 		if got != want {
 			t.Errorf("upload page\ngot  %q\nwant %q", got, want)
 		}
