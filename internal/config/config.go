@@ -3,7 +3,10 @@ package config
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"strconv"
+	"time"
 
 	"github.com/luontola/upload-only/internal/proxy"
 )
@@ -11,19 +14,71 @@ import (
 // Config is the configuration from environment variables.
 type Config struct {
 	ListenAddr     string
+	DataDir        string
 	ConfigFile     string
+	MinFreeBytes   int64
+	ChunkSize      int64
 	TrustedProxies proxy.Trusted
+	// SetOpenDuration is how long a set with only complete files accepts more files after its last activity.
+	SetOpenDuration time.Duration
+	// IncompleteSetTimeout is how long a set with incomplete files stays open after its last activity.
+	IncompleteSetTimeout time.Duration
 }
 
 // FromEnv reads the configuration with getenv (normally os.Getenv).
 func FromEnv(getenv func(string) string) (*Config, error) {
-	trustedProxies, err := proxy.Parse(getenv("TRUSTED_PROXIES"))
-	if err != nil {
-		return nil, fmt.Errorf("TRUSTED_PROXIES: %w", err)
+	p := parser{getenv: getenv}
+	cfg := &Config{
+		ListenAddr:           cmp.Or(getenv("LISTEN_ADDR"), ":8080"),
+		DataDir:              cmp.Or(getenv("DATA_DIR"), "./tmp/data"),
+		ConfigFile:           cmp.Or(getenv("CONFIG_FILE"), "./config.json"),
+		MinFreeBytes:         p.int64("MIN_FREE_BYTES", 10_000_000_000, 0),
+		ChunkSize:            p.int64("CHUNK_SIZE", 16*1024*1024, 1),
+		TrustedProxies:       p.trustedProxies("TRUSTED_PROXIES"),
+		SetOpenDuration:      p.duration("SET_OPEN_DURATION", time.Hour),
+		IncompleteSetTimeout: p.duration("INCOMPLETE_SET_TIMEOUT", 6*time.Hour),
 	}
-	return &Config{
-		ListenAddr:     cmp.Or(getenv("LISTEN_ADDR"), ":8080"),
-		ConfigFile:     cmp.Or(getenv("CONFIG_FILE"), "./config.json"),
-		TrustedProxies: trustedProxies,
-	}, nil
+	if err := errors.Join(p.errs...); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+type parser struct {
+	getenv func(string) string
+	errs   []error
+}
+
+func (p *parser) int64(key string, def, minimum int64) int64 {
+	s := p.getenv(key)
+	if s == "" {
+		return def
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || v < minimum {
+		p.errs = append(p.errs, fmt.Errorf("%s: %q is not an integer >= %d", key, s, minimum))
+		return def
+	}
+	return v
+}
+
+func (p *parser) duration(key string, def time.Duration) time.Duration {
+	s := p.getenv(key)
+	if s == "" {
+		return def
+	}
+	v, err := time.ParseDuration(s)
+	if err != nil || v <= 0 {
+		p.errs = append(p.errs, fmt.Errorf("%s: %q is not a positive duration, e.g. 1h or 30m", key, s))
+		return def
+	}
+	return v
+}
+
+func (p *parser) trustedProxies(key string) proxy.Trusted {
+	v, err := proxy.Parse(p.getenv(key))
+	if err != nil {
+		p.errs = append(p.errs, fmt.Errorf("%s: %w", key, err))
+	}
+	return v
 }
