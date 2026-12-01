@@ -11,7 +11,7 @@ because it contains later decisions.
 - [x] Phase 1: Config, front page, upload pages, session
 - [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
-- [ ] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
+- [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID) (Safari e2e not yet run on the host)
 - [ ] Phase 5: Daily notification email (Mailgun)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
@@ -352,6 +352,20 @@ Notes for later phases:
    need permissions — if it is not testable in all browsers, test the text that it would copy).
    Test drop with a synthetic `DataTransfer` event in JS. Test resume: make the server fail
    one chunk (test hook) and check that the upload completes.
+
+### Done
+
+Notes for later phases:
+- Code: `web/static/upload.js` (the form, uploads, retries, progress), `web/upload_page.go` (the
+  page's view model and the JSON state for upload.js), the `yourUploads` templ component
+  (`GET /{page}/sets`, refreshed by htmx on the `uploads-changed` event).
+- E2E tests (`e2e/upload_test.go`) use `testApp.setIntercept` to fail or hold requests. A
+  connection that is closed before the response does not test the client's retry: Chrome and
+  Firefox send the PUT again by themselves. A cut response (headers, then close) does.
+- A PUT response with status 200 but no valid JSON is treated as a network error (Firefox can
+  accept a cut response as complete).
+- `htmltest.Visualize` does not show elements with the `hidden` attribute.
+- A chunk upload with no progress for 2 minutes is aborted and retried (a dead connection).
 
 ## Phase 5: Daily notification email
 
