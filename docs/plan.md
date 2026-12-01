@@ -11,7 +11,7 @@ because it contains later decisions.
 - [x] Phase 1: Config, front page, upload pages, session
 - [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
-- [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID) (Safari e2e not yet run on the host)
+- [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [ ] Phase 5: Daily notification email (Mailgun)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
@@ -366,6 +366,8 @@ Notes for later phases:
   accept a cut response as complete).
 - `htmltest.Visualize` does not show elements with the `hidden` attribute.
 - A chunk upload with no progress for 2 minutes is aborted and retried (a dead connection).
+- safaridriver does not always scroll an element into view before a click ("element not
+  interactable"). The e2e `click` helper scrolls it with JavaScript and tries again.
 
 ## Phase 5: Daily notification email
 
