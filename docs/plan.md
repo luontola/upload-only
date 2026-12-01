@@ -8,7 +8,7 @@ because it contains later decisions.
 
 - [x] Phase 0: Development environment (devvm, Go/templ skeleton, vendored htmx + Simple.css,
       WebDriver client, e2e smoke test in Chrome, Firefox and Safari)
-- [ ] Phase 1: Config, front page, upload pages, session
+- [x] Phase 1: Config, front page, upload pages, session (Safari e2e not yet run on the host)
 - [ ] Phase 2: Packaging (Dockerfile, GitHub Action)
 - [ ] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [ ] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
@@ -111,6 +111,17 @@ Read all config in one place (`internal/config` or `main.go`) and pass it down. 
    (scheme + host, considering trusted-proxy headers). Reject otherwise with 403.
 7. Tests: unit tests for config validation, session cookie, client IP, Origin check;
    e2e test: front page lists the pages, upload page shows the fields.
+
+Done. Notes for later phases:
+- Code: `internal/config` (env + page config), `internal/proxy` (`ClientIP`, `IsHTTPS`, `Origin`),
+  `web/session.go` (`SessionID(ctx)`, `SessionHash`), `web/csrf.go`.
+- Page config validation also requires: a non-empty title and label, field names that match
+  `^[A-Za-z0-9_-]+$` (they are used in HTML ids), and no unknown JSON keys.
+  The paths `api` and `assets` are reserved for the app's own routes.
+- Form fields have `maxlength="1000"` (`web.MaxFieldLength`). The server must check it in Phase 3.
+- Only the page routes set the session cookie, not the assets. The API routes in Phase 3 must
+  require an existing session (no cookie → no sets).
+- A missing `config.json` stops the server with a hint to copy `config.example.json`.
 
 ## Phase 2: Packaging
 
