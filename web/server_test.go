@@ -95,6 +95,8 @@ func TestUploadPage(t *testing.T) {
 		"Your name [] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: [files] " +
+		"Upload " +
+		"New upload " +
 		"## Your uploads " +
 		"You have not uploaded files yet. " +
 		footer)
@@ -107,16 +109,20 @@ func TestUploadPageFormControls(t *testing.T) {
 	got := formControls(t, get(t, "/me").Body.String())
 
 	want := []string{
-		`<input type="text" id="field-name" name="name" maxlength="1000" required=""/>`,
+		`<fieldset id="form-fields">`,
+		`<input type="text" id="field-name" name="name" maxlength="1000" required="" value=""/>`,
 		`<textarea id="field-comments" name="comments" maxlength="1000"></textarea>`,
-		`<input type="file" id="files" name="files" multiple="" data-test-icon="[files]"/>`,
+		`<input type="file" id="files" multiple="" data-test-icon="[files]"/>`,
+		`<button type="button" id="upload-button" disabled="">`,
+		`<button type="button" id="new-upload">`,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("form controls\ngot  %q\nwant %q", got, want)
 	}
 }
 
-// formControls returns the HTML of every input and textarea in the page.
+// formControls returns the HTML of every form control in the page,
+// without the content of fieldsets and buttons.
 func formControls(t *testing.T, page string) []string {
 	t.Helper()
 	doc, err := html.Parse(strings.NewReader(page))
@@ -125,12 +131,23 @@ func formControls(t *testing.T, page string) []string {
 	}
 	var result []string
 	for n := range doc.Descendants() {
-		if n.Type == html.ElementNode && (n.Data == "input" || n.Data == "textarea") {
+		if n.Type != html.ElementNode {
+			continue
+		}
+		switch n.Data {
+		case "input", "textarea":
 			var sb strings.Builder
 			if err := html.Render(&sb, n); err != nil {
 				t.Fatal(err)
 			}
 			result = append(result, sb.String())
+		case "fieldset", "button":
+			shallow := &html.Node{Type: n.Type, Data: n.Data, DataAtom: n.DataAtom, Attr: n.Attr}
+			var sb strings.Builder
+			if err := html.Render(&sb, shallow); err != nil {
+				t.Fatal(err)
+			}
+			result = append(result, strings.TrimSuffix(sb.String(), "</"+n.Data+">"))
 		}
 	}
 	return result
@@ -146,6 +163,8 @@ func TestUploadPageWithoutFields(t *testing.T) {
 	want := htmltest.NormalizeWhitespace("Upload <Other> " +
 		"# Upload <Other> " +
 		"Drop files here, or select them: [files] " +
+		"Upload " +
+		"New upload " +
 		"## Your uploads " +
 		"You have not uploaded files yet. " +
 		footer)

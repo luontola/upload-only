@@ -1,6 +1,9 @@
 package web
 
-import "github.com/luontola/upload-only/internal/config"
+import (
+	"github.com/luontola/upload-only/internal/config"
+	"github.com/luontola/upload-only/internal/store"
+)
 
 templ layout(title string) {
 	<!DOCTYPE html>
@@ -10,6 +13,7 @@ templ layout(title string) {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title }</title>
 			<link rel="stylesheet" href={ AssetsPath() + "vendor/simple.css" }/>
+			<link rel="stylesheet" href={ AssetsPath() + "app.css" }/>
 			<script type="module" src={ AssetsPath() + "app.js" }></script>
 		</head>
 		<body>
@@ -41,30 +45,80 @@ templ HomePage(pages []config.Page) {
 	}
 }
 
-templ UploadPage(page *config.Page) {
-	@layout(page.Title) {
-		<form id="upload-form" data-page={ page.Path }>
-			for _, field := range page.Fields {
-				<p>
-					<label for={ fieldID(field) }>{ fieldLabel(field) }</label>
-					switch field.Type {
-						case config.FieldTextarea:
-							<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }></textarea>
-						default:
-							<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }/>
-					}
-				</p>
-			}
+templ UploadPage(view uploadView) {
+	@layout(view.Page.Title) {
+		<form id="upload-form" data-page={ view.Page.Path }>
+			<fieldset id="form-fields" disabled?={ view.InSet }>
+				for _, field := range view.Page.Fields {
+					<p>
+						<label for={ fieldID(field) }>{ fieldLabel(field) }</label>
+						switch field.Type {
+							case config.FieldTextarea:
+								<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }>{ view.Form[field.Name] }</textarea>
+							default:
+								<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } value={ view.Form[field.Name] }/>
+						}
+					</p>
+				}
+			</fieldset>
 			<p id="drop-zone">
 				<label for="files">Drop files here, or select them:</label>
-				<input type="file" id="files" name="files" multiple data-test-icon="[files]"/>
+				<input type="file" id="files" multiple data-test-icon="[files]"/>
+			</p>
+			<table id="file-list" hidden>
+				<thead>
+					<tr><th>File</th><th>Size</th><th>Progress</th><th>Speed</th><th>Time left</th><th>Status</th><th></th></tr>
+				</thead>
+				<tbody></tbody>
+				<tfoot></tfoot>
+			</table>
+			<p id="upload-message" role="status" hidden></p>
+			<p>
+				<button type="button" id="upload-button" disabled hidden?={ view.InSet }>Upload</button>
+				<button type="button" id="new-upload">New upload</button>
 			</p>
 		</form>
-		<section id="your-uploads">
-			<h2>Your uploads</h2>
-			<p>You have not uploaded files yet.</p>
-		</section>
+		@templ.JSONScript("upload-state", view.State)
+		@yourUploads(view.Page.Path, view.Sets)
 	}
+}
+
+templ yourUploads(pagePath string, sets []store.SetInfo) {
+	<section id="your-uploads" hx-get={ "/" + pagePath + "/sets" } hx-trigger="uploads-changed from:body" hx-swap="outerHTML">
+		<h2>Your uploads</h2>
+		if len(sets) == 0 {
+			<p>You have not uploaded files yet.</p>
+		} else {
+			for _, set := range sets {
+				<article class="upload-set">
+					<p>
+						Upload ID: <code>{ set.UploadID }</code>
+						<button type="button" class="copy" data-copy={ "Upload ID: " + set.UploadID }>Copy upload ID</button>
+					</p>
+					<table>
+						<thead>
+							<tr><th>File</th><th>Size</th><th>Status</th><th>MD5</th></tr>
+						</thead>
+						<tbody>
+							for _, f := range set.Files {
+								<tr class={ templ.KV("cancelled", f.Status == store.StatusCancelled) }>
+									<td>{ f.Name }</td>
+									<td>{ formatBytes(f.Size) }</td>
+									<td>{ fileStatusText(f) }</td>
+									<td><code>{ f.MD5 }</code></td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</article>
+			}
+			<p>
+				To check the MD5 of a file on your computer, use the command
+				<code>md5sum FILE</code> (Linux), <code>md5 FILE</code> (macOS)
+				or <code>certutil -hashfile FILE MD5</code> (Windows).
+			</p>
+		}
+	</section>
 }
 
 templ NotFoundPage() {

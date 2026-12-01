@@ -34,9 +34,6 @@ func (a *api) routes(mux *http.ServeMux) {
 	handle("PUT /api/sets/{uploadId}/files/{id}", a.putChunk)
 	handle("GET /api/sets/{uploadId}/files/{id}", a.fileStatus)
 	handle("DELETE /api/sets/{uploadId}/files/{id}", a.cancelFile)
-	mux.Handle("/api/", noCache(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "not found", "There is no such API.")
-	})))
 }
 
 // requireSession gives the handler the session hash. The API does not make new sessions:

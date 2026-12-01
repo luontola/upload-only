@@ -869,3 +869,15 @@ func TestSets(t *testing.T) {
 		t.Errorf("complete file: got %+v", f)
 	}
 }
+
+func TestSetsShowsIncompleteFilesOfClosedSetsBeforeCloseIdleSets(t *testing.T) {
+	e := newEnv(t)
+	e.create("x", file("a.bin", 8))
+	e.now = e.now.Add(6 * time.Hour)
+
+	sets := e.store.Sets(sessionA, "me")
+
+	if got := sets[0].Files[0].Status; got != StatusIncomplete {
+		t.Errorf("got %q, want incomplete", got)
+	}
+}

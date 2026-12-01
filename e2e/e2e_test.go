@@ -174,6 +174,8 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			"Student number [12345] " +
 			"GitHub username [] " +
 			"Drop files here, or select them: [files] " +
+			"Upload " +
+			"New upload " +
 			"## Your uploads " +
 			"You have not uploaded files yet. " +
 			footer)

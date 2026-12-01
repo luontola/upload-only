@@ -47,20 +47,18 @@ func NewHandler(opts Options) http.Handler {
 		return noCache(withSession(opts.TrustedProxies, h))
 	}
 	mux.Handle("GET /{$}", page(templ.Handler(HomePage(opts.Pages.Pages))))
-	mux.Handle("GET /{page}", page(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		page, ok := opts.Pages.Page(r.PathValue("page"))
-		if !ok {
-			notFound(w, r)
-			return
-		}
-		templ.Handler(UploadPage(page)).ServeHTTP(w, r)
-	})))
+	mux.Handle("GET /{page}", page(http.HandlerFunc(opts.uploadPage)))
+	mux.Handle("GET /{page}/sets", page(http.HandlerFunc(opts.yourUploadsFragment)))
 	(&api{opts: opts}).routes(mux)
 	mux.Handle("/", noCache(http.HandlerFunc(notFound)))
 	return securityHeaders(sameOrigin(opts.TrustedProxies, mux))
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		writeError(w, http.StatusNotFound, "not found", "There is no such API.")
+		return
+	}
 	templ.Handler(NotFoundPage(), templ.WithStatus(http.StatusNotFound)).ServeHTTP(w, r)
 }
 

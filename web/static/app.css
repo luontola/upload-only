@@ -1,0 +1,39 @@
+/* The app's own styles, on top of Simple.css. */
+
+#form-fields {
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+
+#drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--standard-border-radius);
+    padding: 1.5rem;
+    text-align: center;
+}
+
+#drop-zone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+}
+
+#file-list progress {
+    width: 100%;
+}
+
+#file-list td, #your-uploads td {
+    overflow-wrap: anywhere;
+}
+
+#upload-message.error {
+    color: var(--marked, #d00);
+}
+
+tr.cancelled {
+    color: var(--text-light);
+}
+
+tr.cancelled td:first-child {
+    text-decoration: line-through;
+}

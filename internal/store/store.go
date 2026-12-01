@@ -399,6 +399,16 @@ func (s *Store) CloseIdleSets() error {
 	return errors.Join(errs...)
 }
 
+// SetOpenDuration is how long a set with only complete files accepts more files.
+func (s *Store) SetOpenDuration() time.Duration {
+	return s.opts.SetOpenDuration
+}
+
+// IncompleteSetTimeout is how long a set with incomplete files stays open without activity.
+func (s *Store) IncompleteSetTimeout() time.Duration {
+	return s.opts.IncompleteSetTimeout
+}
+
 // ChunkSize is the upload chunk size that the server tells the client.
 func (s *Store) ChunkSize() int64 {
 	return s.opts.ChunkSize
@@ -447,6 +457,8 @@ type SetInfo struct {
 	State     State
 	// ClosesAt is the time when the set closes, if it has no more activity.
 	ClosesAt time.Time
+	// ClosesIn is the time from now to ClosesAt, by the store's clock.
+	ClosesIn time.Duration
 	Files    []FileInfo
 }
 
@@ -488,9 +500,13 @@ func (s *Store) setInfo(st *set) SetInfo {
 		State:     s.state(st),
 		ClosesAt:  m.ClosesAt(s.opts.SetOpenDuration, s.opts.IncompleteSetTimeout),
 	}
+	info.ClosesIn = info.ClosesAt.Sub(s.opts.Now())
 	for _, f := range m.Files {
 		fi := FileInfo{ID: f.ID, OriginalName: f.OriginalName, Name: f.Name, Size: f.Size,
 			LastModified: f.LastModified, Status: f.Status, MD5: f.MD5}
+		if fi.Status == StatusUploading && info.State == StateClosed {
+			fi.Status = StatusIncomplete // CloseIdleSets will save this soon
+		}
 		switch f.Status {
 		case StatusComplete:
 			fi.Offset = f.Size
