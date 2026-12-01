@@ -9,6 +9,7 @@ tool github.com/a-h/templ/cmd/templ
 require (
 	github.com/a-h/templ v0.3.1118
 	golang.org/x/net v0.62.0
+	golang.org/x/text v0.43.0
 )
 
 require (
