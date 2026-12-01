@@ -200,7 +200,25 @@ func pageContent(t *testing.T, s *webdriver.Session) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertHiddenElementsAreNotShown(t, s)
 	return htmltest.Visualize(page)
+}
+
+// assertHiddenElementsAreNotShown checks that the browser does not show elements with the hidden
+// attribute. A CSS rule that sets display (e.g. Simple.css for buttons) can make them visible,
+// and htmltest.Visualize would not notice it.
+func assertHiddenElementsAreNotShown(t *testing.T, s *webdriver.Session) {
+	t.Helper()
+	var shown []string
+	err := s.ExecuteScript(`return [...document.querySelectorAll("[hidden]")]
+		.filter(e => getComputedStyle(e).display !== "none")
+		.map(e => e.outerHTML.slice(0, 100))`, nil, &shown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shown) > 0 {
+		t.Errorf("elements with the hidden attribute are shown: %q", shown)
+	}
 }
 
 const footer = "Upload Only · Source code"

@@ -1,5 +1,16 @@
 /* The app's own styles, on top of Simple.css. */
 
+/* Simple.css sets "display" on some elements, e.g. buttons, which would show them
+   even with the hidden attribute. */
+[hidden] {
+    display: none !important;
+}
+
+/* Simple.css makes the page 45rem wide, which is too narrow for the file tables. */
+body {
+    grid-template-columns: 1fr min(70rem, 90%) 1fr;
+}
+
 #form-fields {
     border: none;
     padding: 0;
@@ -18,12 +29,23 @@
     background: var(--accent-bg);
 }
 
-#file-list progress {
-    width: 100%;
+/* Only file names can wrap: they can be very long. */
+#file-list td, #file-list th, #your-uploads td, #your-uploads th {
+    white-space: nowrap;
 }
 
-#file-list td, #your-uploads td {
+#file-list td:first-child, #your-uploads td:first-child {
+    white-space: normal;
     overflow-wrap: anywhere;
+}
+
+#file-list progress {
+    width: 8rem;
+    vertical-align: middle;
+}
+
+#file-list td button {
+    margin: 0;
 }
 
 #upload-message.error {
@@ -36,4 +58,13 @@ tr.cancelled {
 
 tr.cancelled td:first-child {
     text-decoration: line-through;
+}
+
+#file-list, #your-uploads table {
+    width: 100%;
+}
+
+/* Keep each command on one line. */
+#your-uploads p code {
+    white-space: nowrap;
 }
