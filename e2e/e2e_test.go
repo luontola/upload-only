@@ -3,10 +3,15 @@
 package e2e
 
 import (
+	"cmp"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,25 +44,93 @@ func browsers(t *testing.T) []webdriver.Browser {
 	return result
 }
 
+// testApp is the app server of one test.
+type testApp struct {
+	URL     string
+	DataDir string
+
+	mu        sync.Mutex
+	requests  []string
+	intercept func(w http.ResponseWriter, r *http.Request) bool
+}
+
+type appOptions struct {
+	setOpenDuration time.Duration
+}
+
+const chunkSize = 64 * 1024
+
+func startApp(t *testing.T, opts appOptions) *testApp {
+	t.Helper()
+	pages, err := config.LoadPages("../config.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := &testApp{DataDir: t.TempDir()}
+	st, err := store.Open(store.Options{
+		Dir:                  app.DataDir,
+		ChunkSize:            chunkSize,
+		SetOpenDuration:      cmp.Or(opts.setOpenDuration, time.Hour),
+		IncompleteSetTimeout: 6 * time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := web.NewHandler(web.Options{Pages: pages, Store: st})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		app.mu.Lock()
+		app.requests = append(app.requests, strings.TrimSpace(r.Method+" "+r.URL.Path+" "+r.Header.Get("Upload-Offset")))
+		intercept := app.intercept
+		app.mu.Unlock()
+		if intercept != nil && intercept(w, r) {
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	app.URL = server.URL
+	return app
+}
+
+// setIntercept sets a function that sees every request first. If it returns true,
+// it has handled the request, and the app does not see it.
+func (app *testApp) setIntercept(f func(w http.ResponseWriter, r *http.Request) bool) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	app.intercept = f
+}
+
+// Requests returns the requests so far, as "METHOD path Upload-Offset".
+func (app *testApp) Requests() []string {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	return slices.Clone(app.requests)
+}
+
+// testTimeout is the maximum time for one test in one browser, including its cleanup.
+const testTimeout = time.Minute
+
+// failAfterTimeout stops the test binary with a goroutine dump if the test hangs.
+// (go test -timeout is for the whole binary, 10 minutes by default.)
+func failAfterTimeout(t *testing.T) {
+	timer := time.AfterFunc(testTimeout, func() {
+		buf := make([]byte, 1<<20)
+		n := runtime.Stack(buf, true)
+		panic(fmt.Sprintf("%s did not finish in %v. The goroutines:\n\n%s", t.Name(), testTimeout, buf[:n]))
+	})
+	t.Cleanup(func() { timer.Stop() }) // the first cleanup runs last, after the server is closed
+}
+
 // eachBrowser runs the test in each browser, with a fresh app server and browser session.
-func eachBrowser(t *testing.T, test func(t *testing.T, s *webdriver.Session, baseURL string)) {
+func eachBrowser(t *testing.T, test func(t *testing.T, s *webdriver.Session, app *testApp)) {
+	eachBrowserWith(t, appOptions{}, test)
+}
+
+func eachBrowserWith(t *testing.T, opts appOptions, test func(t *testing.T, s *webdriver.Session, app *testApp)) {
 	for _, b := range browsers(t) {
 		t.Run(b.Name, func(t *testing.T) {
-			pages, err := config.LoadPages("../config.example.json")
-			if err != nil {
-				t.Fatal(err)
-			}
-			st, err := store.Open(store.Options{
-				Dir:                  t.TempDir(),
-				ChunkSize:            64 * 1024,
-				SetOpenDuration:      time.Hour,
-				IncompleteSetTimeout: 6 * time.Hour,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			server := httptest.NewServer(web.NewHandler(web.Options{Pages: pages, Store: st}))
-			t.Cleanup(server.Close)
+			failAfterTimeout(t)
+			app := startApp(t, opts)
 
 			driver, err := webdriver.Start(b)
 			if err != nil {
@@ -71,14 +144,14 @@ func eachBrowser(t *testing.T, test func(t *testing.T, s *webdriver.Session, bas
 			}
 			t.Cleanup(func() { _ = session.Quit() })
 
-			test(t, session, server.URL)
+			test(t, session, app)
 		})
 	}
 }
 
 func TestSmoke(t *testing.T) {
-	eachBrowser(t, func(t *testing.T, s *webdriver.Session, baseURL string) {
-		if err := s.Navigate(baseURL + "/"); err != nil {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
+		if err := s.Navigate(app.URL + "/"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -133,8 +206,8 @@ func pageContent(t *testing.T, s *webdriver.Session) string {
 const footer = "Upload Only · Source code"
 
 func TestFrontPageLinksToUploadPages(t *testing.T) {
-	eachBrowser(t, func(t *testing.T, s *webdriver.Session, baseURL string) {
-		if err := s.Navigate(baseURL + "/"); err != nil {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
+		if err := s.Navigate(app.URL + "/"); err != nil {
 			t.Fatal(err)
 		}
 
