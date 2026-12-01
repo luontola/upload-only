@@ -112,6 +112,8 @@ line) agree. Add each new variable to the README table.
 4. Session: on the first request, set cookie `upload_only_session` = 128-bit random (crypto/rand,
    base64url). `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when the request is HTTPS (direct TLS,
    or `X-Forwarded-Proto: https` from a trusted proxy). Session cookie (no expiry) is fine.
+   **Changed in Phase 4:** `Max-Age` 7 days, renewed on each page load, so that the user can
+   continue after a browser restart.
    Store only the SHA-256 of the session ID on disk (in meta.json), never the raw ID.
 5. Client IP helper: `RemoteAddr`, or the right-most untrusted address in `X-Forwarded-For` when
    the request comes from a trusted proxy.
@@ -320,7 +322,8 @@ Notes for later phases:
    - Cancelling needs a new backend endpoint: `DELETE /api/sets/{uploadId}/files/{id}`. The file
      gets the status `cancelled`, and its `.partial/` data is deleted. A cancelled file does not
      keep the set in the `uploading` state, and it is not resumed when the same file is added again.
-     A complete file cannot be cancelled (409). If a `PUT` of the file is in progress, the result
+     "Your uploads" shows a cancelled file in grey as "Cancelled". The daily email shows only
+     the number of cancelled files of each set. A complete file cannot be cancelled (409). If a `PUT` of the file is in progress, the result
      is 409 `busy`; the client aborts its own request first.
 2. UI for each file: name, size, `<progress>`, %, speed, remaining time. Plus one row for the
    totals. Speed = moving average over the last ~10 s. Update the DOM at most a few times a second.
