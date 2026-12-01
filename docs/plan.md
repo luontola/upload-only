@@ -137,7 +137,8 @@ Do this early, so that each later change can be deployed.
    - `EXPOSE 8080`, `VOLUME /data`, `ENV DATA_DIR=/data CONFIG_FILE=/data/config.json`.
    - The app imports `time/tzdata`, so `TZ=Europe/Helsinki` works.
 2. `.dockerignore`: `.git`, `tmp`, `.idea`, `*_templ.go`.
-3. `.github/workflows/docker.yml`: on push to `main`. Run `go vet` and the unit tests first
+3. `.github/workflows/docker.yml`: on push to `main`, every Monday (base image security updates),
+   and manually ("Run workflow" button; publishes only from `main`). Run `go vet` and the unit tests first
    (no e2e in CI for now). Build and push to `ghcr.io/luontola/upload-only` with tags
    `<yyyy-mm-dd>.<github.run_number>` (date in UTC) and `latest`. `permissions: contents: read,
    packages: write`. Pin every action to a full commit SHA, with the version in a comment.
