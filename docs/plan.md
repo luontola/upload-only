@@ -50,7 +50,7 @@ These were decided with the user. Do not change them without asking.
 | E2E tests | Own minimal W3C WebDriver client (`internal/webdriver`). Server runs in-process in the test. Safari tests run on the macOS host. |
 | Asset caching | `/assets/<content-hash>/...` with `immutable`; dynamic pages `no-store`. (Done.) |
 | Generated code | `*_templ.go` is in `.gitignore`; run `go generate ./...`. |
-| Page tests | Check the page content with one equality comparison of `htmltest.Visualize(html)` (a port of [html-utils](https://github.com/luontola/html-utils) `html-testing2.ts`). Elements without text, such as form controls, get a `data-test-icon` attribute. Check attributes in separate tests. |
+| Page tests | Check the page content with one equality comparison of `htmltest.Visualize(html)` (a port of [html-utils](https://github.com/luontola/html-utils) `html-testing2.ts`). Write `want` like the page's visual structure: one string for each block, with two spaces of indentation for nested content, wrapped in `htmltest.NormalizeWhitespace(...)`. Elements without text, such as form controls, get a `data-test-icon` attribute. An occasional separate unit test for attributes is OK. |
 
 ## Configuration (environment variables)
 
