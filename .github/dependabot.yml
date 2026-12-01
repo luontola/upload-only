@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Also updates .github/workflows/actions.lock in the same pull request.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      # Wait before taking a new release, so that a compromised release can be found and removed first.
+      default-days: 7
