@@ -36,6 +36,7 @@ and its network is limited to an allowlist. Logins and tokens stay on the host; 
 ### Commands
 
 ```sh
+cp config.example.json config.json   # once: the page config (upload pages and their form fields)
 go generate ./...            # generate the templ code
 go run .                     # start the server at http://localhost:8080
 go test ./...                # unit tests

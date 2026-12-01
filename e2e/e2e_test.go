@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/webdriver"
 	"github.com/luontola/upload-only/web"
 )
@@ -40,7 +41,11 @@ func browsers(t *testing.T) []webdriver.Browser {
 func eachBrowser(t *testing.T, test func(t *testing.T, s *webdriver.Session, baseURL string)) {
 	for _, b := range browsers(t) {
 		t.Run(b.Name, func(t *testing.T) {
-			server := httptest.NewServer(web.NewHandler())
+			pages, err := config.LoadPages("../config.example.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewServer(web.NewHandler(web.Options{Pages: pages}))
 			t.Cleanup(server.Close)
 
 			driver, err := webdriver.Start(b)
@@ -86,6 +91,52 @@ func TestSmoke(t *testing.T) {
 		}
 		if accent == "" {
 			t.Error("simple.css is not applied: --accent is not set")
+		}
+	})
+}
+
+func TestFrontPageLinksToUploadPages(t *testing.T) {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, baseURL string) {
+		if err := s.Navigate(baseURL + "/"); err != nil {
+			t.Fatal(err)
+		}
+
+		pages, err := s.FindElement("#pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, err := pages.Text()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "Upload to Me\nUpload to TDD MOOC"; text != want {
+			t.Errorf("pages: got %q, want %q", text, want)
+		}
+
+		link, err := s.FindElement(`#pages a[href="/tdd"]`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := link.Click(); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.WaitFor(`return document.title === "Upload to TDD MOOC"`, 5*time.Second); err != nil {
+			t.Fatal(err)
+		}
+
+		var fields []string
+		err = s.ExecuteScript(`return [...document.querySelectorAll("#upload-form label")]
+			.map(label => label.textContent + " -> " + document.getElementById(label.htmlFor).outerHTML)`, nil, &fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{
+			`Student number -> <input type="text" id="field-studentNumber" name="studentNumber" maxlength="1000" required="">`,
+			`GitHub username -> <input type="text" id="field-githubUsername" name="githubUsername" maxlength="1000" required="">`,
+			`Drop files here, or select them: -> <input type="file" id="files" name="files" multiple="">`,
+		}
+		if !slices.Equal(fields, want) {
+			t.Errorf("fields:\ngot  %q\nwant %q", fields, want)
 		}
 	})
 }

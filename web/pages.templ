@@ -1,5 +1,7 @@
 package web
 
+import "github.com/luontola/upload-only/internal/config"
+
 templ layout(title string) {
 	<!DOCTYPE html>
 	<html lang="en">
@@ -18,14 +20,55 @@ templ layout(title string) {
 				{ children... }
 			</main>
 			<footer>
-				<p><a href="https://github.com/luontola/upload-only">Upload Only</a></p>
+				<p><a href="/">Upload Only</a> · <a href={ templ.SafeURL(githubURL) }>Source code</a></p>
 			</footer>
 		</body>
 	</html>
 }
 
-templ HomePage() {
+templ HomePage(pages []config.Page) {
 	@layout("Upload Only") {
-		<p>Upload Only is a web app for uploading large files.</p>
+		<p>
+			Upload Only is a web app for uploading large files.
+			The source code is on <a href={ templ.SafeURL(githubURL) }>GitHub</a>.
+		</p>
+		<h2>Upload pages</h2>
+		<ul id="pages">
+			for _, page := range pages {
+				<li><a href={ templ.SafeURL("/" + page.Path) }>{ page.Title }</a></li>
+			}
+		</ul>
+	}
+}
+
+templ UploadPage(page *config.Page) {
+	@layout(page.Title) {
+		<form id="upload-form" data-page={ page.Path }>
+			for _, field := range page.Fields {
+				<p>
+					<label for={ fieldID(field) }>{ fieldLabel(field) }</label>
+					switch field.Type {
+						case config.FieldTextarea:
+							<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }></textarea>
+						default:
+							<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }/>
+					}
+				</p>
+			}
+			<p id="drop-zone">
+				<label for="files">Drop files here, or select them:</label>
+				<input type="file" id="files" name="files" multiple/>
+			</p>
+		</form>
+		<section id="your-uploads">
+			<h2>Your uploads</h2>
+			<p>You have not uploaded files yet.</p>
+		</section>
+	}
+}
+
+templ NotFoundPage() {
+	@layout("Page not found") {
+		<p>There is no page at this address. Go to the <a href="/">front page</a>.</p>
 	}
 }

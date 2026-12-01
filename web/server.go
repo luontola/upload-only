@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
+
+	"github.com/luontola/upload-only/internal/config"
 )
 
 //go:embed static
@@ -25,15 +27,33 @@ func AssetsPath() string {
 	return assetsPath
 }
 
-func NewHandler() http.Handler {
+// Options are the dependencies of the HTTP handler.
+type Options struct {
+	Pages *config.Pages
+}
+
+func NewHandler(opts Options) http.Handler {
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {
 		panic(err)
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET "+assetsPath, immutable(http.StripPrefix(assetsPath, http.FileServerFS(static))))
-	mux.Handle("GET /{$}", noCache(templ.Handler(HomePage())))
+	mux.Handle("GET /{$}", noCache(templ.Handler(HomePage(opts.Pages.Pages))))
+	mux.Handle("GET /{page}", noCache(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, ok := opts.Pages.Page(r.PathValue("page"))
+		if !ok {
+			notFound(w, r)
+			return
+		}
+		templ.Handler(UploadPage(page)).ServeHTTP(w, r)
+	})))
+	mux.Handle("/", noCache(http.HandlerFunc(notFound)))
 	return securityHeaders(mux)
+}
+
+func notFound(w http.ResponseWriter, r *http.Request) {
+	templ.Handler(NotFoundPage(), templ.WithStatus(http.StatusNotFound)).ServeHTTP(w, r)
 }
 
 func immutable(h http.Handler) http.Handler {

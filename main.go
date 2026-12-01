@@ -1,9 +1,9 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -11,14 +11,25 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/web"
 )
 
 func main() {
-	addr := cmp.Or(os.Getenv("LISTEN_ADDR"), ":8080")
+	cfg, err := config.FromEnv(os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	pages, err := config.LoadPages(cfg.ConfigFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		log.Fatalf("%v (for development, copy config.example.json to config.json)", err)
+	} else if err != nil {
+		log.Fatal(err)
+	}
+
 	server := &http.Server{
-		Addr:              addr,
-		Handler:           web.NewHandler(),
+		Addr:              cfg.ListenAddr,
+		Handler:           web.NewHandler(web.Options{Pages: pages}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -31,7 +42,7 @@ func main() {
 		_ = server.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("Listening on %s", addr)
+	log.Printf("Listening on %s", cfg.ListenAddr)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
