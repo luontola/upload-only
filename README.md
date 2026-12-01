@@ -30,11 +30,13 @@ Environment variables:
 | `LISTEN_ADDR` | `:8080` | HTTP listen address |
 | `DATA_DIR` | `/data` in the image | Where the uploads are stored |
 | `CONFIG_FILE` | `/data/config.json` in the image | The page config |
-| `TRUSTED_PROXIES` | (empty) | Comma-separated CIDRs or IP addresses of the reverse proxies. The app reads `X-Forwarded-For` and `X-Forwarded-Proto` only from these. |
+| `TRUSTED_PROXIES` | (empty) | Comma-separated CIDRs or IP addresses of the reverse proxies, e.g. `172.17.0.1,10.0.0.0/8,fd00::/8`. The app reads `X-Forwarded-For` and `X-Forwarded-Proto` only from these. |
 | `TZ` | UTC | Time zone for the upload IDs and the daily email, e.g. `Europe/Helsinki` |
 
 The app does not use HTTPS itself. Put it behind a reverse proxy that handles HTTPS,
-and set `TRUSTED_PROXIES` to the proxy's address.
+and set `TRUSTED_PROXIES` to the proxy's address. For example, if nginx runs on the Docker host and
+connects to the published port, the app sees the address of the Docker bridge, which is usually
+`172.17.0.1` (check it with `docker network inspect bridge`).
 
 To build the image locally: `docker build --pull -t upload-only .`
 
