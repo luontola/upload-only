@@ -139,3 +139,61 @@ func TestWorksForNodes(t *testing.T) {
 		t.Errorf("uses the element's attributes: got %q, want %q", got, "🟢 foo")
 	}
 }
+
+// Custom visualizations that are not in the original html-utils
+
+func TestHeadingsArePrefixedWithHashes(t *testing.T) {
+	run(t, []testCase{
+		{"all levels", "<h1>a</h1><h2>b</h2><h3>c</h3><h4>d</h4><h5>e</h5><h6>f</h6>",
+			"# a ## b ### c #### d ##### e ###### f"},
+		{"spacing", "x<h2>y</h2>z", "x ## y z"},
+		{"data-test-icon comes before the prefix", `<h1 data-test-icon="A">b</h1>`, "A # b"},
+		{"data-test-content keeps the prefix", `<h1 data-test-content="C">b</h1>`, "# C"},
+	})
+}
+
+func TestListItemsArePrefixedWithAsterisks(t *testing.T) {
+	run(t, []testCase{
+		{"unordered list", "<ul><li>a</li><li>b</li></ul>", "* a * b"},
+		{"ordered list", "<ol><li>a</li><li>b</li></ol>", "* a * b"},
+		{"nested list", "<ul><li>a<ul><li>b</li></ul></li></ul>", "* a * b"},
+	})
+}
+
+func TestTextFieldsAreShownInBrackets(t *testing.T) {
+	run(t, []testCase{
+		{"empty", `<input type="text">`, "[]"},
+		{"with value", `<input type="text" value="foo">`, "[foo]"},
+		{"spacing", `x<input value="y">z`, "x [y] z"},
+		{"value is trimmed and whitespace is normalized", "<input value=\"  foo \n bar  \">", "[foo bar]"},
+		{"value with an entity", `<input value="a&amp;b">`, "[a&b]"},
+		{"no type is a text field", `<input value="foo">`, "[foo]"},
+		{"unknown type is a text field", `<input type="foo" value="foo">`, "[foo]"},
+		{"type is case-insensitive", `<input type="TEXT" value="foo">`, "[foo]"},
+		{"search", `<input type="search" value="foo">`, "[foo]"},
+		{"email", `<input type="email" value="foo@example.com">`, "[foo@example.com]"},
+		{"url", `<input type="url" value="https://example.com">`, "[https://example.com]"},
+		{"tel", `<input type="tel" value="123">`, "[123]"},
+		{"number", `<input type="number" value="123">`, "[123]"},
+		{"empty password", `<input type="password">`, "[]"},
+		{"password hides the value", `<input type="password" value="secret">`, "[***]"},
+		{"hidden is not shown", `<input type="hidden" value="foo">`, ""},
+		{"checkbox is not a text field", `<input type="checkbox" value="foo">`, ""},
+		{"file is not a text field", `<input type="file">`, ""},
+		{"submit is not a text field", `<input type="submit" value="Send">`, ""},
+		{"data-test-icon comes before the brackets", `<input data-test-icon="A" value="b">`, "A [b]"},
+		{"data-test-content replaces the brackets", `<input data-test-content="C" value="b">`, "C"},
+	})
+}
+
+func TestTextAreasAreShownInBrackets(t *testing.T) {
+	run(t, []testCase{
+		{"empty", `<textarea></textarea>`, "[]"},
+		{"with text", `<textarea>foo</textarea>`, "[foo]"},
+		{"spacing", `x<textarea>y</textarea>z`, "x [y] z"},
+		{"text is trimmed and whitespace is normalized", "<textarea>\n  foo\n\n  bar  \n</textarea>", "[foo bar]"},
+		{"text is not parsed as HTML", `<textarea><b>foo</b></textarea>`, "[<b>foo</b>]"},
+		{"data-test-icon comes before the brackets", `<textarea data-test-icon="A">b</textarea>`, "A [b]"},
+		{"data-test-content replaces the brackets", `<textarea data-test-content="C">b</textarea>`, "C"},
+	})
+}

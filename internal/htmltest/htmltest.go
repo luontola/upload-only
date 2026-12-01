@@ -14,6 +14,9 @@ import (
 // Visualize parses an HTML document or fragment and returns its visible text.
 // Block elements are replaced with whitespace, and whitespace is normalized.
 //
+// Headings are prefixed with "# ", "## " etc. and list items with "* ".
+// Text fields and text areas are shown as "[value]" ("[***]" for a password).
+//
 // To show something that has no text (e.g. a checkbox), give the element a
 // data-test-icon attribute: its value is shown before the element's content.
 // A data-test-content attribute replaces the element's content.
@@ -70,9 +73,13 @@ func visit(sb *strings.Builder, n *html.Node) {
 			sb.WriteString(" ")
 		}
 
+		sb.WriteString(prefix(n))
+
 		// custom visualization using data-test-content attribute
 		if testContent, ok := attr(n, "data-test-content"); ok {
 			sb.WriteString(testContent)
+		} else if value, ok := textFieldValue(n); ok {
+			sb.WriteString("[" + NormalizeWhitespace(value) + "]")
 		} else {
 			visitChildren(sb, n)
 		}
@@ -81,6 +88,49 @@ func visit(sb *strings.Builder, n *html.Node) {
 			sb.WriteString(" ")
 		}
 	}
+}
+
+// prefix returns a Markdown-like marker for headings and list items.
+func prefix(n *html.Node) string {
+	switch n.Data {
+	case "h1", "h2", "h3", "h4", "h5", "h6":
+		return strings.Repeat("#", int(n.Data[1]-'0')) + " "
+	case "li":
+		return "* "
+	}
+	return ""
+}
+
+// notTextInputs are the input types that are not text fields. Browsers use
+// a text field for every other type, also for unknown types.
+var notTextInputs = set("hidden", "checkbox", "radio", "file", "submit", "image", "reset", "button",
+	"color", "date", "datetime-local", "month", "time", "week", "range")
+
+// textFieldValue returns the value of a text field or a text area,
+// or false if the node is not one of them.
+func textFieldValue(n *html.Node) (string, bool) {
+	switch n.Data {
+	case "textarea":
+		var sb strings.Builder
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type == html.TextNode {
+				sb.WriteString(child.Data)
+			}
+		}
+		return sb.String(), true
+	case "input":
+		inputType, _ := attr(n, "type")
+		inputType = strings.ToLower(strings.TrimSpace(inputType))
+		value, _ := attr(n, "value")
+		if inputType == "password" && value != "" {
+			return "***", true
+		}
+		if notTextInputs[inputType] {
+			return "", false
+		}
+		return value, true
+	}
+	return "", false
 }
 
 func visitChildren(sb *strings.Builder, n *html.Node) {
