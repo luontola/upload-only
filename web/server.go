@@ -54,7 +54,7 @@ func NewHandler(opts Options) http.Handler {
 		templ.Handler(UploadPage(page)).ServeHTTP(w, r)
 	})))
 	mux.Handle("/", noCache(http.HandlerFunc(notFound)))
-	return securityHeaders(mux)
+	return securityHeaders(sameOrigin(opts.TrustedProxies, mux))
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {
