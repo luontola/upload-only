@@ -13,8 +13,13 @@ On the macOS host, in the project folder:
 devvm --agents claude
 ```
 
-This gives a VM with the Go toolchain (from `go.mod`) and port 8080 forwarded to the
-host's `localhost:8080` (from `.devcontainer/devcontainer.json`).
+This gives a VM with the Go toolchain (from `go.mod`), Docker (devvm's `docker` layer, from the
+`docker-in-docker` feature in `.devcontainer/devcontainer.json`) and port 8080 forwarded to the
+host's `localhost:8080`.
+
+When `devcontainer.json` changes, devvm makes the VM again with `devvm update`. That keeps the
+home folder and the project folder, but loses everything else, such as the e2e browsers: run
+`./scripts/setup-vm.sh` again afterwards.
 
 ### Known issue: devvm 0.1.0 removes jq
 
@@ -34,7 +39,10 @@ New VMs use the `allowlist` network tier. On the host, allow the hosts that
 
 ```sh
 devvm network allow packages.mozilla.org github.com '*.githubusercontent.com' storage.googleapis.com
+devvm network allow gcr.io   # the distroless base image of the Dockerfile
 ```
+
+The `docker` layer has its own allowlist for Docker Hub and ghcr.io.
 
 If a download fails, see what the proxy blocked with `devvm network log --blocked`.
 

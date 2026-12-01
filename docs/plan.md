@@ -144,9 +144,9 @@ Do this early, so that each later change can be deployed.
    `<yyyy-mm-dd>.<github.run_number>` (date in UTC) and `latest`. `permissions: contents: read,
    packages: write`. Lock the actions with
    `gh actions-lock` (see "GitHub Actions pinning" in Decisions).
-4. Building the image locally needs the devvm `docker` layer (`devvm layer add docker`, which
-   remakes the VM — warn the user first, because it loses non-home state such as the browsers;
-   run `./scripts/setup-vm.sh` again afterwards). Or let the user build on the host.
+4. Building the image locally needs the devvm `docker` layer. It is in `devcontainer.json`
+   (see `docs/devvm.md`), so the user must run `devvm update`, which remakes the VM and loses
+   non-home state such as the browsers: run `./scripts/setup-vm.sh` again afterwards.
 5. README: how to run the image (volume, env vars, `TZ`).
 
 ## Phase 3: Upload backend
