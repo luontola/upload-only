@@ -348,7 +348,7 @@ Notes for later phases:
      of that data, so that the owner can delete it. The app never deletes it automatically.
 
    Then for each set in the mail: Upload ID, page title, form fields, files with size, status
-   and MD5, IP, created time.
+   and MD5, created time. No IP addresses (they stay in meta.json).
 4. Mailgun: `POST {MAILGUN_API_BASE}/v3/{domain}/messages`, basic auth `api:{key}`, form fields
    `from`, `to`, `subject`, `text`. Plain `net/http`, timeout 30 s.
 5. Only after a 2xx response: set `notification.sentAt` in each meta.json and
