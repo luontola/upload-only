@@ -14,6 +14,7 @@ import (
 // Visualize parses an HTML document or fragment and returns its visible text.
 // Block elements are replaced with whitespace, and whitespace is normalized.
 //
+// Elements with the hidden attribute are not shown.
 // Headings are prefixed with "# ", "## " etc. and list items with "* ".
 // Text fields and text areas are shown as "[value]" ("[***]" for a password).
 //
@@ -60,6 +61,9 @@ func visit(sb *strings.Builder, n *html.Node) {
 
 	case html.ElementNode:
 		if hiddenTags[n.Data] {
+			return
+		}
+		if _, hidden := attr(n, "hidden"); hidden {
 			return
 		}
 

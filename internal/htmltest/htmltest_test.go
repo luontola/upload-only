@@ -197,3 +197,12 @@ func TestTextAreasAreShownInBrackets(t *testing.T) {
 		{"data-test-content replaces the brackets", `<textarea data-test-content="C">b</textarea>`, "C"},
 	})
 }
+
+func TestHidesElementsWithHiddenAttribute(t *testing.T) {
+	run(t, []testCase{
+		{"hidden block element", `x<div hidden>y</div>z`, "xz"},
+		{"hidden with a value", `x<span hidden="until-found">y</span>z`, "xz"},
+		{"not hidden", `x<div>y</div>z`, "x y z"},
+		{"data-test-icon of a hidden element is not shown", `<div hidden data-test-icon="A">y</div>`, ""},
+	})
+}
