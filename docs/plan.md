@@ -304,8 +304,12 @@ Notes for later phases:
 ## Phase 4: Upload UI
 
 1. `web/static/upload.js` (ES module):
-   - Drop zone and `<input type="file" multiple>`. Use the HTML form validation for the fields
-     (`form.reportValidity()`) before the upload starts.
+   - Drop zone and `<input type="file" multiple>` ("add files"). Added files are listed, but
+     the transfer does not start yet.
+   - An "Upload" button. It is enabled when all required fields are filled and at least one
+     file is added. Pressing it starts the transfer (`POST /api/sets`) and disables the form
+     fields. The "add files" button and the drop zone stay enabled: files that are added after
+     that go to the same set (`POST /api/sets/{id}/files`) and start at once.
    - `POST /api/sets` with `fetch`, then upload the chunks with `XMLHttpRequest`, because
      `fetch` has no upload progress in Firefox and Safari. `file.slice(offset, offset + chunkSize)`.
    - Upload 2 files in parallel (HTTP/1.1 has about 6 connections for each host).
@@ -321,10 +325,13 @@ Notes for later phases:
    and refresh it with htmx when a file completes (e.g. dispatch an event that htmx listens to).
    Show the command to check MD5 yourself: `md5sum FILE` (Linux), `md5 FILE` (macOS),
    `certutil -hashfile FILE MD5` (Windows).
-4. The form stays filled. While the newest set is not closed, new files go to it (see "Set
-   lifecycle" in Phase 3). Show the state for each set, e.g. "You can add more files to this
-   set until 16:42." or "Closed". If the user changes a form field, the next files start a new
-   set; tell the user this near the form. The "until" time comes from the server, in server time.
+4. While the set accepts files (see "Set lifecycle" in Phase 3), the "add files" button and the
+   drop zone are visible. When the set closes, hide them. Do not show a "until 16:42" time.
+   (This replaces the earlier idea that a changed form starts a new set: the form is disabled
+   while a set is in use.)
+   After a page reload, the user continues where they were: the page shows the newest set of the
+   session on this page with its form values (disabled), its files and their progress. If the
+   set is not closed, the user can add more files or resume incomplete files.
 5. E2E tests (all browsers): upload 2–3 generated files (a few MB, with a small `CHUNK_SIZE`)
    through `<input type=file>` (`SendKeys` with newline-separated paths; files under the
    project's `tmp/` so that the paths also work on the host for Safari). Check the files on
