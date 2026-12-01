@@ -5,6 +5,7 @@ package webdriver
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -146,6 +147,15 @@ func (s *Session) Title() (string, error) {
 	var title string
 	err := request(http.MethodGet, s.url+"/title", nil, &title)
 	return title, err
+}
+
+// Screenshot returns a PNG image of the current page's viewport.
+func (s *Session) Screenshot() ([]byte, error) {
+	var b64 string
+	if err := request(http.MethodGet, s.url+"/screenshot", nil, &b64); err != nil {
+		return nil, err
+	}
+	return base64.StdEncoding.DecodeString(b64)
 }
 
 // ExecuteScript runs a synchronous script in the page and stores its return value in result.
