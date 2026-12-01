@@ -366,6 +366,11 @@ Notes for later phases:
   accept a cut response as complete).
 - `htmltest.Visualize` does not show elements with the `hidden` attribute.
 - A chunk upload with no progress for 2 minutes is aborted and retried (a dead connection).
+- The e2e tests check content, not layout. After a UI change, take screenshots with
+  `webdriver.Session.Screenshot` (e.g. in a temporary test) and look at them. Use
+  `scrollIntoView({behavior: "instant"})`, because Simple.css scrolls smoothly.
+- Simple.css sets `display` on buttons, so `app.css` has `[hidden] { display: none !important }`.
+  The e2e `pageContent` checks that no element with the hidden attribute is shown.
 - safaridriver does not always scroll an element into view before a click ("element not
   interactable"). The e2e `click` helper scrolls it with JavaScript and tries again.
 
