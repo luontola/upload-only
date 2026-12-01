@@ -396,3 +396,8 @@ func (s *Store) CloseIdleSets() error {
 	}
 	return errors.Join(errs...)
 }
+
+// ChunkSize is the upload chunk size that the server tells the client.
+func (s *Store) ChunkSize() int64 {
+	return s.opts.ChunkSize
+}

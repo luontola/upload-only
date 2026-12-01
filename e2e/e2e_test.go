@@ -12,6 +12,7 @@ import (
 
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/htmltest"
+	"github.com/luontola/upload-only/internal/store"
 	"github.com/luontola/upload-only/internal/webdriver"
 	"github.com/luontola/upload-only/web"
 )
@@ -46,7 +47,16 @@ func eachBrowser(t *testing.T, test func(t *testing.T, s *webdriver.Session, bas
 			if err != nil {
 				t.Fatal(err)
 			}
-			server := httptest.NewServer(web.NewHandler(web.Options{Pages: pages}))
+			st, err := store.Open(store.Options{
+				Dir:                  t.TempDir(),
+				ChunkSize:            64 * 1024,
+				SetOpenDuration:      time.Hour,
+				IncompleteSetTimeout: 6 * time.Hour,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewServer(web.NewHandler(web.Options{Pages: pages, Store: st}))
 			t.Cleanup(server.Close)
 
 			driver, err := webdriver.Start(b)

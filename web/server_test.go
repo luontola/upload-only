@@ -6,11 +6,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/htmltest"
+	"github.com/luontola/upload-only/internal/store"
 )
 
 func testPages(t *testing.T) *config.Pages {
@@ -26,10 +28,24 @@ func testPages(t *testing.T) *config.Pages {
 	return pages
 }
 
+func testOptions(t *testing.T) Options {
+	t.Helper()
+	st, err := store.Open(store.Options{
+		Dir:                  t.TempDir(),
+		ChunkSize:            4,
+		SetOpenDuration:      time.Hour,
+		IncompleteSetTimeout: 6 * time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Options{Pages: testPages(t), Store: st}
+}
+
 func get(t *testing.T, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	NewHandler(Options{Pages: testPages(t)}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	NewHandler(testOptions(t)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 	return rec
 }
 

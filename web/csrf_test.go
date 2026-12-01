@@ -62,7 +62,7 @@ func TestSameOrigin(t *testing.T) {
 
 func TestHandlerChecksOrigin(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewHandler(Options{Pages: testPages(t)}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/me", nil))
+	NewHandler(testOptions(t)).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/me", nil))
 
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status: got %d, want 403", rec.Code)

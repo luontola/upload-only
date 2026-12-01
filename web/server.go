@@ -15,6 +15,7 @@ import (
 
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/proxy"
+	"github.com/luontola/upload-only/internal/store"
 )
 
 //go:embed static
@@ -31,6 +32,7 @@ func AssetsPath() string {
 // Options are the dependencies of the HTTP handler.
 type Options struct {
 	Pages          *config.Pages
+	Store          *store.Store
 	TrustedProxies proxy.Trusted
 }
 
@@ -53,6 +55,7 @@ func NewHandler(opts Options) http.Handler {
 		}
 		templ.Handler(UploadPage(page)).ServeHTTP(w, r)
 	})))
+	(&api{opts: opts}).routes(mux)
 	mux.Handle("/", noCache(http.HandlerFunc(notFound)))
 	return securityHeaders(sameOrigin(opts.TrustedProxies, mux))
 }
