@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // TZ works also in an image without /usr/share/zoneinfo
 
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/web"
