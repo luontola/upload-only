@@ -720,3 +720,152 @@ func TestAddFilesResumesMatchingIncompleteFile(t *testing.T) {
 		t.Errorf("continued upload: got %+v", r)
 	}
 }
+
+// Cancelling files
+
+func TestCancelFile(t *testing.T) {
+	e := newEnv(t)
+	id := e.create("x", file("a.bin", 8), file("b.bin", 4)).UploadID
+	e.put(id, 0, 0, "0123")
+	e.put(id, 1, 0, "0123")
+	e.now = e.now.Add(time.Minute)
+
+	if err := e.store.CancelFile(id, sessionA, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	m := e.meta(id)
+	if m.Files[0].Status != StatusCancelled {
+		t.Errorf("status: got %q", m.Files[0].Status)
+	}
+	if !m.LastActivityAt.Equal(e.now) {
+		t.Errorf("last activity: got %v", m.LastActivityAt)
+	}
+	if _, err := os.Stat(filepath.Join(e.dir, id, ".partial")); !os.IsNotExist(err) {
+		t.Errorf("the partial data was not deleted: %v", err)
+	}
+	if got := e.state(id); got != StateOpen {
+		t.Errorf("a cancelled file must not keep the set uploading: got %s", got)
+	}
+	if err := e.store.CancelFile(id, sessionA, 0); err != nil {
+		t.Errorf("cancelling again: %v", err)
+	}
+	if _, err := e.store.WriteChunk(id, sessionA, 0, 0, strings.NewReader("0123")); !errors.Is(err, ErrCancelled) {
+		t.Errorf("chunk to a cancelled file: got %v, want ErrCancelled", err)
+	}
+}
+
+func TestCancelFileErrors(t *testing.T) {
+	e := newEnv(t)
+	id := e.create("x", file("a.bin", 4), file("b.bin", 8)).UploadID
+	e.put(id, 0, 0, "0123")
+
+	if err := e.store.CancelFile(id, sessionA, 0); !errors.Is(err, ErrComplete) {
+		t.Errorf("complete file: got %v, want ErrComplete", err)
+	}
+	if err := e.store.CancelFile(id, sessionB, 1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("other session: got %v, want ErrNotFound", err)
+	}
+	if err := e.store.CancelFile(id, sessionA, 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown file: got %v, want ErrNotFound", err)
+	}
+
+	pr, pw := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		_, _ = e.store.WriteChunk(id, sessionA, 1, 0, pr)
+		close(done)
+	}()
+	_, _ = pw.Write([]byte("01"))
+	if err := e.store.CancelFile(id, sessionA, 1); !errors.Is(err, ErrBusy) {
+		t.Errorf("upload in progress: got %v, want ErrBusy", err)
+	}
+	pw.CloseWithError(errors.New("aborted"))
+	<-done
+	if err := e.store.CancelFile(id, sessionA, 1); err != nil {
+		t.Errorf("after the upload stopped: %v", err)
+	}
+}
+
+func TestCancelledFileIsNotResumed(t *testing.T) {
+	e := newEnv(t)
+	id := e.create("x", file("a.bin", 8)).UploadID
+	if err := e.store.CancelFile(id, sessionA, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	upload, err := e.store.AddFiles(id, sessionA, e.meta(id).Form, []NewFile{file("a.bin", 8)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []FileUpload{{ID: 1, Name: "a (1).bin"}}; !equalFiles(upload.Files, want) {
+		t.Errorf("got %+v, want %+v", upload.Files, want)
+	}
+}
+
+func TestCancelIncompleteFileOfClosedSet(t *testing.T) {
+	e := newEnv(t)
+	id := e.create("x", file("a.bin", 8)).UploadID
+	e.put(id, 0, 0, "0123")
+	e.now = e.now.Add(7 * time.Hour)
+	if err := e.store.CloseIdleSets(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := e.store.CancelFile(id, sessionA, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.meta(id).Files[0].Status; got != StatusCancelled {
+		t.Errorf("status: got %q", got)
+	}
+}
+
+// Listing the sets
+
+func TestSets(t *testing.T) {
+	e := newEnv(t)
+	first := e.create("x", file("a.bin", 4)).UploadID
+	e.put(first, 0, 0, "0123")
+	e.now = e.now.Add(time.Minute)
+	second := e.create("y", file("b.bin", 8), file("c.bin", 4)).UploadID
+	e.put(second, 0, 0, "0123")
+	if _, err := e.store.CreateSet(CreateRequest{Page: "other", Files: []NewFile{file("d", 1)}, Client: Client{SessionHash: sessionA}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.store.CreateSet(CreateRequest{Page: "me", Files: []NewFile{file("e", 1)}, Client: Client{SessionHash: sessionB}}); err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(time.Minute)
+
+	sets := e.store.Sets(sessionA, "me")
+
+	if len(sets) != 2 || sets[0].UploadID != second || sets[1].UploadID != first {
+		t.Fatalf("got %+v, want the sets %s and %s of this session and page, newest first", sets, second, first)
+	}
+	s := sets[0]
+	if s.State != StateUploading || s.Form["name"] != "y" || !s.ClosesAt.Equal(e.now.Add(-time.Minute).Add(6*time.Hour)) {
+		t.Errorf("set: got state %s, form %v, closes at %v", s.State, s.Form, s.ClosesAt)
+	}
+	want := []FileInfo{
+		{ID: 0, OriginalName: "b.bin", Name: "b.bin", Size: 8, LastModified: lastModified, Status: StatusUploading, Offset: 4},
+		{ID: 1, OriginalName: "c.bin", Name: "c.bin", Size: 4, LastModified: lastModified, Status: StatusUploading},
+	}
+	if len(s.Files) != len(want) {
+		t.Fatalf("files: got %+v", s.Files)
+	}
+	for i := range want {
+		got := s.Files[i]
+		if got.ID != want[i].ID || got.Name != want[i].Name || got.OriginalName != want[i].OriginalName ||
+			got.Size != want[i].Size || !got.LastModified.Equal(want[i].LastModified) || got.Status != want[i].Status ||
+			got.Offset != want[i].Offset || got.MD5 != want[i].MD5 {
+			t.Errorf("file %d\ngot  %+v\nwant %+v", i, got, want[i])
+		}
+	}
+	old := sets[1]
+	if old.State != StateOpen || !old.ClosesAt.Equal(e.now.Add(-2*time.Minute).Add(time.Hour)) {
+		t.Errorf("old set: got state %s, closes at %v", old.State, old.ClosesAt)
+	}
+	if f := old.Files[0]; f.Status != StatusComplete || f.MD5 != md5hex("0123") || f.Offset != 4 {
+		t.Errorf("complete file: got %+v", f)
+	}
+}

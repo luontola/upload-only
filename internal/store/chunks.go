@@ -104,6 +104,9 @@ func (s *Store) FileStatus(uploadID, sessionHash string, fileID int) (*FileStatu
 	if f.Status == StatusComplete {
 		return &FileStatus{Offset: f.Size, Size: f.Size, Complete: true, MD5: f.MD5}, nil
 	}
+	if f.Status == StatusCancelled {
+		return nil, ErrCancelled
+	}
 	ps, err := readPartial(st.dir, f.ID)
 	if err != nil {
 		return nil, err
@@ -194,6 +197,9 @@ func (s *Store) startChunk(st *set, fileID int, offset int64) (File, error) {
 			return *f, &OffsetError{Offset: f.Size}
 		}
 		return *f, nil
+	}
+	if f.Status == StatusCancelled {
+		return File{}, ErrCancelled
 	}
 	if s.state(st) == StateClosed {
 		return File{}, ErrClosed

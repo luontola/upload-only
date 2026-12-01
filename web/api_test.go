@@ -355,3 +355,25 @@ func TestAPIInterruptedChunkKeepsTheReceivedData(t *testing.T) {
 		`{"error":"incomplete chunk","message":"The upload was interrupted."}`)
 	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":2,"size":10,"complete":false,"md5":""}`)
 }
+
+func TestAPICancelFile(t *testing.T) {
+	a := newAPITest(t)
+	id, _ := a.createSet(createBody)
+	a.put(id, "0", "0", "0123")
+
+	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/0", ""), 204, ``)
+	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/0", ""), 204, ``)
+	assertResponse(t, a.put(id, "0", "4", "4567"), 409,
+		`{"error":"cancelled","message":"The upload of this file was cancelled."}`)
+	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 409,
+		`{"error":"cancelled","message":"The upload of this file was cancelled."}`)
+	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/1", ""), 409,
+		`{"error":"complete","message":"The file is uploaded already."}`)
+	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/9", ""), 404,
+		`{"error":"not found","message":"The upload set or file was not found."}`)
+	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/0", "", "Origin:"), 403,
+		`Forbidden: the request is not from this site`)
+	if got := a.meta(id).Files[0].Status; got != store.StatusCancelled {
+		t.Errorf("status: got %q", got)
+	}
+}

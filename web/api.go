@@ -33,6 +33,7 @@ func (a *api) routes(mux *http.ServeMux) {
 	handle("POST /api/sets/{uploadId}/files", a.addFiles)
 	handle("PUT /api/sets/{uploadId}/files/{id}", a.putChunk)
 	handle("GET /api/sets/{uploadId}/files/{id}", a.fileStatus)
+	handle("DELETE /api/sets/{uploadId}/files/{id}", a.cancelFile)
 	mux.Handle("/api/", noCache(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found", "There is no such API.")
 	})))
@@ -173,6 +174,19 @@ func (a *api) fileStatus(w http.ResponseWriter, r *http.Request, sessionHash str
 	writeJSON(w, http.StatusOK, status)
 }
 
+func (a *api) cancelFile(w http.ResponseWriter, r *http.Request, sessionHash string) {
+	fileID, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		writeStoreError(w, store.ErrNotFound)
+		return
+	}
+	if err := a.opts.Store.CancelFile(r.PathValue("uploadId"), sessionHash, fileID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // validateForm checks the form values against the page's fields. The result has a value
 // for every field of the page, so that two forms can be compared.
 func validateForm(page *config.Page, form map[string]string) (map[string]string, error) {
@@ -257,6 +271,10 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "closed", "The upload set is closed. Upload the files to a new set.")
 	case errors.Is(err, store.ErrBusy):
 		writeError(w, http.StatusConflict, "busy", "This file is being uploaded already.")
+	case errors.Is(err, store.ErrCancelled):
+		writeError(w, http.StatusConflict, "cancelled", "The upload of this file was cancelled.")
+	case errors.Is(err, store.ErrComplete):
+		writeError(w, http.StatusConflict, "complete", "The file is uploaded already.")
 	case errors.Is(err, store.ErrNoSpace):
 		writeError(w, http.StatusInsufficientStorage, "no space",
 			"The server does not have enough free disk space for these files. Try again later, or contact the site owner.")

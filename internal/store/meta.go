@@ -34,6 +34,7 @@ const (
 	StatusUploading  = "uploading"
 	StatusComplete   = "complete"
 	StatusIncomplete = "incomplete"
+	StatusCancelled  = "cancelled"
 )
 
 type File struct {
@@ -66,22 +67,27 @@ const (
 
 // State calculates the state of the set at the time now.
 func (m *Meta) State(now time.Time, openDuration, incompleteTimeout time.Duration) State {
-	idle := now.Sub(m.LastActivityAt)
-	if m.allComplete() {
-		if idle < openDuration {
+	if now.Before(m.ClosesAt(openDuration, incompleteTimeout)) {
+		if m.allDone() {
 			return StateOpen
 		}
-		return StateClosed
-	}
-	if idle < incompleteTimeout {
 		return StateUploading
 	}
 	return StateClosed
 }
 
-func (m *Meta) allComplete() bool {
+// ClosesAt is the time when the set closes, if it has no more activity.
+func (m *Meta) ClosesAt(openDuration, incompleteTimeout time.Duration) time.Time {
+	if m.allDone() {
+		return m.LastActivityAt.Add(openDuration)
+	}
+	return m.LastActivityAt.Add(incompleteTimeout)
+}
+
+// allDone tells whether every file is complete or cancelled.
+func (m *Meta) allDone() bool {
 	for _, f := range m.Files {
-		if f.Status != StatusComplete {
+		if f.Status != StatusComplete && f.Status != StatusCancelled {
 			return false
 		}
 	}

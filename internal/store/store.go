@@ -26,12 +26,14 @@ const (
 )
 
 var (
-	ErrNotFound = errors.New("not found")
-	ErrClosed   = errors.New("the upload set is closed")
-	ErrNoSpace  = errors.New("not enough free disk space")
-	ErrBusy     = errors.New("an upload of this file is already in progress")
-	ErrTooLarge = errors.New("the data is larger than the file")
-	ErrInvalid  = errors.New("invalid request")
+	ErrNotFound  = errors.New("not found")
+	ErrClosed    = errors.New("the upload set is closed")
+	ErrNoSpace   = errors.New("not enough free disk space")
+	ErrBusy      = errors.New("an upload of this file is already in progress")
+	ErrTooLarge  = errors.New("the data is larger than the file")
+	ErrInvalid   = errors.New("invalid request")
+	ErrCancelled = errors.New("the file upload was cancelled")
+	ErrComplete  = errors.New("the file is complete already")
 )
 
 // OffsetError tells that the client sent a chunk at the wrong offset.
@@ -361,7 +363,7 @@ func (s *Store) addFiles(st *set, files []NewFile, now time.Time) (*Upload, erro
 func (st *set) findResumable(nf NewFile, skip map[int]bool) *File {
 	for i := range st.meta.Files {
 		f := &st.meta.Files[i]
-		if f.Status != StatusComplete && !skip[f.ID] &&
+		if f.Status == StatusUploading && !skip[f.ID] &&
 			f.OriginalName == nf.Name && f.Size == nf.Size && f.LastModified.Equal(nf.LastModified) {
 			return f
 		}
@@ -400,4 +402,104 @@ func (s *Store) CloseIdleSets() error {
 // ChunkSize is the upload chunk size that the server tells the client.
 func (s *Store) ChunkSize() int64 {
 	return s.opts.ChunkSize
+}
+
+// CancelFile cancels the upload of a file that is not complete, and deletes its partial data.
+// Cancelling a cancelled file again is OK.
+func (s *Store) CancelFile(uploadID, sessionHash string, fileID int) error {
+	st, err := s.lookup(uploadID, sessionHash)
+	if err != nil {
+		return err
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	f := st.meta.file(fileID)
+	switch {
+	case f == nil:
+		return ErrNotFound
+	case f.Status == StatusComplete:
+		return ErrComplete
+	case f.Status == StatusCancelled:
+		return nil
+	case st.busy[fileID]:
+		return ErrBusy
+	}
+	for _, path := range []string{partPath(st.dir, fileID), statePath(st.dir, fileID)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	_ = os.Remove(filepath.Join(st.dir, partialDir)) // fails if other files are uploading, which is OK
+	f.Status = StatusCancelled
+	st.meta.LastActivityAt = s.now()
+	if err := writeMeta(st.dir, &st.meta); err != nil {
+		return err
+	}
+	st.savedActivityAt = st.meta.LastActivityAt
+	return nil
+}
+
+// SetInfo is an upload set as the upload page shows it.
+type SetInfo struct {
+	UploadID  string
+	Form      map[string]string
+	CreatedAt time.Time
+	State     State
+	// ClosesAt is the time when the set closes, if it has no more activity.
+	ClosesAt time.Time
+	Files    []FileInfo
+}
+
+type FileInfo struct {
+	ID           int
+	OriginalName string
+	Name         string
+	Size         int64
+	LastModified time.Time
+	Status       string
+	MD5          string
+	// Offset is the number of bytes uploaded.
+	Offset int64
+}
+
+// Sets returns the session's upload sets on the page, newest first.
+func (s *Store) Sets(sessionHash, page string) []SetInfo {
+	s.mu.Lock()
+	sets := slices.Clone(s.bySession[sessionHash])
+	s.mu.Unlock()
+	var result []SetInfo
+	for _, st := range slices.Backward(sets) {
+		st.mu.Lock()
+		if st.meta.Page == page {
+			result = append(result, s.setInfo(st))
+		}
+		st.mu.Unlock()
+	}
+	return result
+}
+
+// setInfo describes the set. The caller must hold st.mu.
+func (s *Store) setInfo(st *set) SetInfo {
+	m := &st.meta
+	info := SetInfo{
+		UploadID:  m.UploadID,
+		Form:      maps.Clone(m.Form),
+		CreatedAt: m.CreatedAt,
+		State:     s.state(st),
+		ClosesAt:  m.ClosesAt(s.opts.SetOpenDuration, s.opts.IncompleteSetTimeout),
+	}
+	for _, f := range m.Files {
+		fi := FileInfo{ID: f.ID, OriginalName: f.OriginalName, Name: f.Name, Size: f.Size,
+			LastModified: f.LastModified, Status: f.Status, MD5: f.MD5}
+		switch f.Status {
+		case StatusComplete:
+			fi.Offset = f.Size
+		case StatusUploading, StatusIncomplete:
+			if ps, err := readPartial(st.dir, f.ID); err == nil {
+				fi.Offset = ps.Offset
+			}
+		}
+		info.Files = append(info.Files, fi)
+	}
+	return info
 }
