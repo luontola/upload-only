@@ -404,11 +404,16 @@ Notes for later phases:
 
 ## Phase 6: Hardening and docs
 
-1. README section for the reverse proxy. nginx example:
+1. **Done:** `deploy/compose.yaml`, `deploy/nginx.conf`, tested by `scripts/test-deploy.sh`, and
+   "Running behind nginx" in the README. The user runs nginx with docker compose.
+   (Found while testing: nginx needs `proxy_set_header Host $host` for the Origin check, and
+   `resolver 127.0.0.11` + a variable in `proxy_pass` to follow the app container's address.)
+   The original plan: README section for the reverse proxy. nginx example:
    `client_max_body_size` ≥ chunk size (e.g. `64m`), `proxy_request_buffering off`,
    `proxy_read_timeout` / `proxy_send_timeout` ≥ 300s, set `X-Forwarded-For` and
    `X-Forwarded-Proto`. Mention Cloudflare's 100 MB request limit (16 MiB chunks are OK).
-2. `http.Server` timeouts: `ReadHeaderTimeout` (done), `IdleTimeout`; no global `ReadTimeout`
+2. **Done** (`IdleTimeout` 2 min, `web.Options.BodyReadTimeout` 1 min for each read of a body).
+   `http.Server` timeouts: `ReadHeaderTimeout` (done), `IdleTimeout`; no global `ReadTimeout`
    because chunk uploads can be slow — use a per-request deadline for the PUT body instead
    (e.g. `http.ResponseController.SetReadDeadline`, extended as data arrives).
 3. Review: path traversal in every path parameter, Origin checks, cookie flags, CSP still

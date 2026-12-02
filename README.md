@@ -44,6 +44,34 @@ connects to the published port, the app sees the address of the Docker bridge, w
 
 To build the image locally: `docker build --pull -t upload-only .`
 
+### Running behind nginx
+
+[deploy/compose.yaml](deploy/compose.yaml) and [deploy/nginx.conf](deploy/nginx.conf) are an
+example of the app behind nginx with docker compose. `./scripts/test-deploy.sh` tests them
+(with plain HTTP, without the TLS lines). The important settings:
+
+- `proxy_set_header Host $host` is required. The app checks that the `Origin` of each upload
+  matches the `Host`, and by default nginx sends the upstream's name as the `Host`.
+  If nginx is not on port 443 or 80, use `$http_host`, which has the port.
+- `client_max_body_size` must be larger than `CHUNK_SIZE` (16 MiB), because each chunk is one request.
+- `proxy_request_buffering off` sends each chunk to the app while it arrives, so the
+  progress bar shows the real progress, and nginx needs no disk space for temporary files.
+- `proxy_send_timeout` and `proxy_read_timeout`: a chunk can take minutes on a slow network.
+- `X-Forwarded-For` and `X-Forwarded-Proto`, and `TRUSTED_PROXIES` set to nginx's address only.
+  The example gives nginx a fixed address in its own network. Do not trust the whole subnet:
+  it contains the Docker gateway, and a request through it could fake `X-Forwarded-For`.
+- `resolver 127.0.0.11` and `proxy_pass` with a variable make nginx find the app's address
+  with Docker's DNS on each request. Without them, nginx keeps the address from its start, and
+  gives 502 after the app's container is made again with a new address, e.g. after an update.
+
+To copy the page config to the volume before the first start:
+
+```sh
+docker compose create
+docker compose cp config.json upload-only:/data/config.json
+docker compose up -d
+```
+
 ## Development
 
 The app is developed in a [devvm](https://github.com/devvmhq/devvm) VM, with Claude Code running inside the VM.
@@ -84,6 +112,7 @@ go run .                     # start the server at http://localhost:8080 (data i
 go test ./...                # unit tests
 
 ./scripts/vendor.sh          # download the vendored JS/CSS again (after a version change)
+./scripts/test-deploy.sh     # test deploy/compose.yaml and deploy/nginx.conf (needs Docker and port 80)
 ```
 
 ## License

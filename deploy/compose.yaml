@@ -1,0 +1,36 @@
+# An example of Upload Only behind nginx with docker compose. See "Running behind nginx" in README.md.
+services:
+  upload-only:
+    image: ghcr.io/luontola/upload-only:latest
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Helsinki
+      # Read X-Forwarded-For and X-Forwarded-Proto only from nginx.
+      TRUSTED_PROXIES: 172.30.0.10
+    volumes:
+      - upload-only-data:/data
+    networks:
+      - upload-only
+
+  nginx:
+    image: nginx:stable
+    restart: unless-stopped
+    depends_on:
+      - upload-only
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/upload-only.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      upload-only:
+        ipv4_address: 172.30.0.10
+
+networks:
+  upload-only:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  upload-only-data:
