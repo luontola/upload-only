@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -72,7 +73,7 @@ type createSetRequest struct {
 
 func (a *api) createSet(w http.ResponseWriter, r *http.Request, sessionHash string) {
 	var req createSetRequest
-	if !readJSON(w, r, &req) {
+	if !a.readJSON(w, r, &req) {
 		return
 	}
 	page, ok := a.opts.Pages.Page(req.Page)
@@ -111,7 +112,7 @@ type addFilesRequest struct {
 
 func (a *api) addFiles(w http.ResponseWriter, r *http.Request, sessionHash string) {
 	var req addFilesRequest
-	if !readJSON(w, r, &req) {
+	if !a.readJSON(w, r, &req) {
 		return
 	}
 	upload, err := a.opts.Store.AddFiles(r.PathValue("uploadId"), sessionHash, req.Form, toNewFiles(req.Files))
@@ -139,7 +140,7 @@ func (a *api) putChunk(w http.ResponseWriter, r *http.Request, sessionHash strin
 			fmt.Sprintf("A chunk can be at most %d bytes.", chunkSize))
 		return
 	}
-	body := http.MaxBytesReader(w, r.Body, chunkSize)
+	body := a.withReadTimeout(w, http.MaxBytesReader(w, r.Body, chunkSize))
 
 	result, err := a.opts.Store.WriteChunk(r.PathValue("uploadId"), sessionHash, fileID, offset, body)
 	var maxBytesErr *http.MaxBytesError
@@ -226,8 +227,27 @@ func truncate(s string, maxChars int) string {
 	return s
 }
 
-func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBytes))
+// withReadTimeout makes each read of the body fail if no data arrives within BodyReadTimeout.
+// The server has no global ReadTimeout, because a chunk can take long on a slow network,
+// but a client that stops sending must not keep the file busy.
+func (a *api) withReadTimeout(w http.ResponseWriter, body io.Reader) io.Reader {
+	return &deadlineReader{r: body, rc: http.NewResponseController(w), timeout: a.opts.BodyReadTimeout}
+}
+
+type deadlineReader struct {
+	r       io.Reader
+	rc      *http.ResponseController
+	timeout time.Duration
+}
+
+func (d *deadlineReader) Read(p []byte) (int, error) {
+	// fails with http.ErrNotSupported e.g. in httptest.ResponseRecorder, which is OK
+	_ = d.rc.SetReadDeadline(time.Now().Add(d.timeout))
+	return d.r.Read(p)
+}
+
+func (a *api) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(a.withReadTimeout(w, http.MaxBytesReader(w, r.Body, maxJSONBytes)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid", "Invalid JSON: "+err.Error())

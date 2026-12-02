@@ -3,6 +3,7 @@ package web
 //go:generate go tool templ generate
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 
@@ -34,9 +36,13 @@ type Options struct {
 	Pages          *config.Pages
 	Store          *store.Store
 	TrustedProxies proxy.Trusted
+	// BodyReadTimeout is how long the server waits for more data of a request body,
+	// e.g. a chunk from a client whose network went down. The default is 1 minute.
+	BodyReadTimeout time.Duration
 }
 
 func NewHandler(opts Options) http.Handler {
+	opts.BodyReadTimeout = cmp.Or(opts.BodyReadTimeout, time.Minute)
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {
 		panic(err)

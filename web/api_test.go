@@ -1,10 +1,13 @@
 package web
 
 import (
+	"bufio"
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -34,6 +37,11 @@ type apiTest struct {
 
 func newAPITest(t *testing.T) *apiTest {
 	t.Helper()
+	return newAPITestWith(t, func(*Options) {})
+}
+
+func newAPITestWith(t *testing.T, configure func(*Options)) *apiTest {
+	t.Helper()
 	a := &apiTest{t: t, dir: t.TempDir(), now: time.Date(2026, 12, 1, 15, 30, 12, 0, time.Local), free: 1 << 40}
 	st, err := store.Open(store.Options{
 		Dir:                  a.dir,
@@ -51,7 +59,9 @@ func newAPITest(t *testing.T) *apiTest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.handler = NewHandler(Options{Pages: testPages(t), Store: st, TrustedProxies: trusted})
+	opts := Options{Pages: testPages(t), Store: st, TrustedProxies: trusted}
+	configure(&opts)
+	a.handler = NewHandler(opts)
 	return a
 }
 
@@ -376,4 +386,35 @@ func TestAPICancelFile(t *testing.T) {
 	if got := a.meta(id).Files[0].Status; got != store.StatusCancelled {
 		t.Errorf("status: got %q", got)
 	}
+}
+
+func TestAPIGivesUpOnAChunkWhenTheClientStopsSending(t *testing.T) {
+	a := newAPITestWith(t, func(o *Options) { o.BodyReadTimeout = 200 * time.Millisecond })
+	id, _ := a.createSet(createBody)
+	server := httptest.NewServer(a.handler)
+	defer server.Close()
+	conn, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	// 2 of the 4 bytes, and then nothing
+	_, err = fmt.Fprintf(conn, "PUT /api/sets/%s/files/0 HTTP/1.1\r\nHost: example.com\r\nOrigin: %s\r\n"+
+		"Cookie: %s=%s\r\nUpload-Offset: 0\r\nContent-Length: 4\r\n\r\n01", id, origin, sessionCookie, testSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("the server did not give up: %v", err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("status: got %d", resp.StatusCode)
+	}
+
+	// the received data is kept, and the file is not busy
+	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":2,"size":10,"complete":false,"md5":""}`)
+	assertResponse(t, a.put(id, "0", "2", "23"), 200, `{"offset":4,"complete":false,"md5":""}`)
 }

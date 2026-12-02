@@ -44,6 +44,9 @@ func main() {
 		Addr:              cfg.ListenAddr,
 		Handler:           web.NewHandler(web.Options{Pages: pages, Store: st, TrustedProxies: cfg.TrustedProxies}),
 		ReadHeaderTimeout: 10 * time.Second,
+		// No ReadTimeout or WriteTimeout: a chunk upload can take minutes on a slow network.
+		// The handlers set a read deadline for request bodies instead.
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
