@@ -92,7 +92,7 @@
             white-space: nowrap;
         }
 
-        .upload-id button, .file button, .set-total button {
+        .upload-id button {
             margin: 0;
             padding: 0.2rem 0.7rem;
         }
@@ -205,6 +205,18 @@
             color: var(--text);
             text-align: left;
             margin-right: auto;
+            white-space: normal;
+        }
+
+        /* The cancel button is next to the status, so it does not need its own column. */
+        .file-row .cancel {
+            margin: 0 0 0 0.5rem;
+            padding: 0;
+            border: none;
+            background: none;
+            color: var(--accent);
+            text-decoration: underline;
+            white-space: nowrap;
         }
 
         .file.complete .status {
@@ -242,14 +254,14 @@
             margin-bottom: 0.75rem;
         }
 
-        /* On wide screens, the file cards and the total use the same columns.
-           Columns: status, size, speed, time left, action.
-           The file name uses the status and size columns, and the progress bar
-           and MD5 use the speed, time left and action columns. */
+        /* On wide screens, the second rows of the file cards and the total use
+           the same columns: status, speed, time left, size.
+           The MD5 uses the speed and time left columns.
+           The first row (name and progress) is not in the columns. */
         @media (width > 40rem) {
             .file-grid {
                 display: grid;
-                grid-template-columns: 1fr repeat(4, auto);
+                grid-template-columns: 1fr repeat(3, auto);
                 column-gap: 1rem;
             }
 
@@ -265,21 +277,12 @@
                 margin: 0;
             }
 
-            .file-row {
+            .file-row:first-child {
+                grid-column: 1 / -1;
+            }
+
+            .file-row + .file-row {
                 display: contents;
-            }
-
-            .file-name {
-                grid-area: 1 / 1 / 2 / 3;
-            }
-
-            .file-progress {
-                grid-area: 1 / 3 / 2 / -1;
-            }
-
-            .file-progress progress {
-                flex: 1 1 auto;
-                width: auto;
             }
 
             .file-row + .file-row > * {
@@ -294,24 +297,20 @@
                 white-space: normal;
             }
 
-            .file-row > .size {
+            .file-row > .speed {
                 grid-column: 2;
             }
 
-            .file-row > .speed {
+            .file-row > .time-left {
                 grid-column: 3;
             }
 
-            .file-row > .time-left {
-                grid-column: 4;
-            }
-
             .file-row > .md5 {
-                grid-column: 3 / -1;
+                grid-column: 2 / 4;
             }
 
-            .file-row > .action {
-                grid-column: 5;
+            .file-row > .size {
+                grid-column: 4;
             }
         }
 
@@ -348,6 +347,11 @@
 
             .upload-set {
                 padding: 0.75rem;
+            }
+
+            /* The MD5 is long, so it goes on its own line, after the size. */
+            .file-row > .md5 {
+                order: 1;
             }
 
             /* Long IDs and checksums do not fit on a phone. */
@@ -394,8 +398,8 @@
                 </div>
                 <div class="file-row">
                     <span class="status">Complete</span>
-                    <span class="size">14.2 GB</span>
                     <span class="md5">MD5 <code>9e107d9d372bb6826bd81d3542a419d6</code></span>
+                    <span class="size">14.2 GB</span>
                 </div>
             </li>
             <li class="file complete">
@@ -405,8 +409,8 @@
                 </div>
                 <div class="file-row">
                     <span class="status">Complete</span>
-                    <span class="size">812 MB</span>
                     <span class="md5">MD5 <code>e4d909c290d0fb1ca068ffaddf22cbd0</code></span>
+                    <span class="size">812 MB</span>
                 </div>
             </li>
             <li class="file cancelled">
@@ -470,8 +474,8 @@
                 </div>
                 <div class="file-row">
                     <span class="status">Complete</span>
-                    <span class="size">3.9 GB</span>
                     <span class="md5">MD5 <code>d41d8cd98f00b204e9800998ecf8427e</code></span>
+                    <span class="size">3.9 GB</span>
                 </div>
             </li>
             <li class="file uploading">
@@ -480,11 +484,10 @@
                     <span class="file-progress"><progress max="100" value="62"></progress><span class="percent">62%</span></span>
                 </div>
                 <div class="file-row">
-                    <span class="status">Uploading</span>
-                    <span class="size">2.5 / 4.0 GB</span>
+                    <span class="status">Uploading <button type="button" class="cancel">Cancel</button></span>
                     <span class="speed">38.4 MB/s</span>
                     <span class="time-left">40 s left</span>
-                    <span class="action"><button type="button">Cancel</button></span>
+                    <span class="size">2.5 / 4.0 GB</span>
                 </div>
             </li>
             <li class="file uploading">
@@ -493,9 +496,8 @@
                     <span class="file-progress"><progress max="100" value="18"></progress><span class="percent">18%</span></span>
                 </div>
                 <div class="file-row">
-                    <span class="status">Connection problem. Trying again…</span>
+                    <span class="status">Connection problem. Trying again… <button type="button" class="cancel">Cancel</button></span>
                     <span class="size">0.7 / 4.0 GB</span>
-                    <span class="action"><button type="button">Cancel</button></span>
                 </div>
             </li>
             <li class="file queued">
@@ -504,9 +506,8 @@
                     <span class="file-progress"><progress max="100" value="0"></progress><span class="percent">0%</span></span>
                 </div>
                 <div class="file-row">
-                    <span class="status">Waiting</span>
+                    <span class="status">Waiting <button type="button" class="cancel">Cancel</button></span>
                     <span class="size">1.2 GB</span>
-                    <span class="action"><button type="button">Cancel</button></span>
                 </div>
             </li>
             <li class="file error">
@@ -528,9 +529,9 @@
             </div>
             <div class="file-row">
                 <span class="status">Uploading</span>
-                <span class="size">7.1 / 13.1 GB</span>
                 <span class="speed">52.1 MB/s</span>
                 <span class="time-left">2 min left</span>
+                <span class="size">7.1 / 13.1 GB</span>
             </div>
         </div>
         </div>
