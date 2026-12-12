@@ -12,6 +12,7 @@ because it contains later decisions.
 - [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
+- [ ] Phase 4b: Upload page redesign (one card for each upload set) — plan written, open decisions
 - [ ] Phase 5: Daily notification email (Mailgun) — after the first production deployment (Phase 6 first)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
@@ -373,6 +374,162 @@ Notes for later phases:
   The e2e `pageContent` checks that no element with the hidden attribute is shown.
 - safaridriver does not always scroll an element into view before a click ("element not
   interactable"). The e2e `click` helper scrolls it with JavaScript and tries again.
+
+## Phase 4b: Upload page redesign
+
+The design is in the static prototype `docs/prototypes/upload-page.html`. Open it in a browser.
+The page must look like the prototype, at desktop width and at phone width (400px).
+
+### What changes for the user
+
+- Each upload set is a card that is independent of the other cards. There is no separate
+  "current upload" form and "Your uploads" list anymore. The cards are in time order: oldest at
+  the top. Under the cards, the button "Upload another set of files" adds a new card.
+- A card has a heading ("Upload set N", N = the position on the page) and a badge:
+  - **New**: the form is editable, files can be added and removed, and the Upload button is shown.
+  - **Uploading**: a file of the set is uploading, waiting or retrying.
+  - **Complete**: all files that are not cancelled are complete.
+  - **Incomplete**: the other cases: the set closed with incomplete files, a file failed, or
+    after a page reload, files that must be added again.
+- After the set is made (Upload button), the card shows: the upload ID with "Copy upload ID",
+  the form values as text (`<dl>`, empty values are not shown), the file cards, a total row, and
+  while the set is not closed, a small drop zone "Add more files to this set:".
+  The MD5 help text ("To check the MD5…", smaller font) is in each card that has a complete file.
+- Many sets can be open at the same time, each in its own card. Files that are added to a card
+  go to that card's set. The "New upload" button is removed.
+- Each file is a card (`<li>`) with two rows:
+  - Row 1: the file name (only it can wrap) and, at the right, the progress bar (10rem) and the
+    percent. When the name wraps, the progress stays at the first line. A complete file shows the
+    text "Complete" in place of the progress bar. A file that is not in a set yet ("Ready") has
+    no progress bar.
+  - Row 2: the status at the left, with a link-style button after it: "Remove" (before the
+    upload) or "Cancel" (during the upload). At the right: "speed, time left" in one cell
+    (e.g. "38.4 MB/s, 40 s left"), and the size in the last column ("2.5 / 4.0 GB" during the
+    upload, "4.0 GB" when complete). A complete file shows the MD5 at the left of row 2.
+  - A complete file has a green border and a very light green background (also a dark mode
+    color). A cancelled file is grey with the name struck through, and it stays in the list
+    (now it is removed from the upload list and shown only in "Your uploads").
+  - On wide screens, row 2 of all the file cards and the total row of a set use the same columns
+    (CSS subgrid): status | speed and time left | size. The MD5 uses the first two columns.
+    On narrow screens (40rem or less) there are no columns: the items wrap, the progress bar uses
+    the full width, and the MD5 has its own line.
+- The total row ("Total: N files") has the same two rows as a file card. It does not count
+  cancelled files.
+- One font size for the text in the cards. Bold only for the set headings and the file names.
+
+### Implementation
+
+1. **htmltest**: do not show the content of `<template>` elements (add `template` to the hidden
+   tags). Unit test.
+2. **Format helpers** in Go and JS (the same output, as with `formatBytes`):
+   `formatBytesOf(loaded, size)` → "2.5 / 4.0 GB" (both in the unit of the size), and the
+   "speed, time left" text. Go unit tests. (There is no JS test runner; the e2e tests cover the JS.)
+3. **Who renders what.** The server renders all saved state. JS renders only what the server
+   cannot know: the state of this browser tab, and the values that change many times a second.
+
+   | Kind | Fields | Rendered by |
+   |---|---|---|
+   | Saved state | saved file name, size, Complete, MD5, Cancelled, Incomplete (closed set), the complete and cancelled styles, badge for a set that this tab does not upload, upload ID, form values, "Total: N files", the MD5 help, drop zone shown or not | server (templ) |
+   | State of this tab (changes at events) | Ready, Waiting, Uploading, "Connection problem. Trying again…", Cancelling…, error messages, Cancel/Remove buttons, badge "Uploading", the card's message line | JS, as an overlay on the server's markup |
+   | High frequency (4 times a second) | progress bar, percent, "38.4 MB/s, 40 s left", "2.5 / 4.0 GB", and the same in the total row | JS |
+
+   The server cannot know the middle row: it sees only "not complete, set open", and it cannot
+   tell if this tab uploads the file, has it in its queue, or does not have the `File` (after a
+   reload, or in another tab). "Connection problem" is shown when the server cannot be reached.
+   So for a file that is not complete in an open set, the server renders "Add this file again to
+   continue the upload." (correct after a reload and in other tabs), and JS replaces it for the
+   files that this tab has. In a closed set, the server renders "Incomplete".
+4. **Server** (`web/pages.templ`, `web/upload_page.go`):
+   - templ components: `setCard(setView)`, `newSetCard(...)`, `fileCard(fileView)`. The page shows
+     a card for each set of the session on the page (oldest first), and a new card (see the open
+     decisions). The view model calculates the badge, status texts, sizes and percents, so that
+     templ has no logic.
+   - `GET /{page}/sets/{uploadId}` returns one set card (the session must own the set; else 404).
+     `GET /{page}/new-set?number=N` returns a new card (the form is filled in as given by the open
+     decisions). Remove `GET /{page}/sets`, the `yourUploads` component and `fileStatusText`.
+   - Elements that JS owns have `hx-morph-skip`, so that a refresh does not reset them to the
+     server's older values: the progress bar and percent, the rate, the loaded size, and the live
+     status. When the saved state changes, the server renders a different element, not the
+     skipped one: "Complete" in row 1 in place of the progress, and the final status ("Cancelled",
+     "Incomplete") in its own element. So the skip never keeps an old value.
+   - A `<template id="file-card-template">` holds an empty `fileCard`. JS clones it only for the
+     "Ready" files, which the server does not know yet, and sets their name and size.
+   - The form fields are inside their labels (`<label>Your name <input …></label>`), so that many
+     cards on the page need no unique ids.
+   - Each card that is not closed has its state for upload.js in a `data-set` attribute (JSON):
+     upload ID, chunk size, form values, `closesInMs`, and the files (id, name, size,
+     lastModified, offset, status). The page-level `upload-state` script keeps only the page path
+     and the two durations.
+5. **Refresh with htmx.** JS asks for a card refresh only when the saved state changes: set made,
+   files added, file complete, file cancelled, set closed.
+   - `htmx.ajax("GET", "/{page}/sets/{uploadId}", {target: card, swap: "outerMorph"})`. htmx 4.0.2
+     has morph built in (`innerMorph`, `outerMorph`, `hx-morph-skip`). Morph keeps the DOM nodes
+     that stay the same, so buttons and focus survive a refresh (the old outerHTML swap of "Your
+     uploads" made the e2e tests retry clicks). Check morph and `hx-morph-skip` in all three
+     browsers early.
+   - After each swap, JS applies its overlay again in the swap event handler (check the event
+     name, e.g. `htmx:after:swap`), so that the server's default text does not show. JS finds the
+     files with `li[data-file-id]`.
+   - Merge refreshes: at most 1 for each card each second, so that many small files do not cause
+     a refresh for each file.
+   - If a refresh fails (no network), try again at the next event or with backoff. Until then the
+     overlay shows the last state of this tab.
+   - Measure the size of a card with many files (500 files ≈ 300 kB of HTML). If it is too much,
+     return only the changed file card and the card header (`hx-swap-oob`, also in htmx 4.0.2).
+   - "Upload another set of files" also uses htmx: it adds the `new-set` card before the button,
+     and upload.js starts the card in the swap event handler.
+6. **upload.js**: one controller for each card, and one shared uploader.
+   - Keep the transfer code as it is (chunks, retries, stall timeout, offsets, cancel with
+     `DELETE`): move it, do not rewrite it. The limit of 2 parallel files is for the whole page.
+   - The card controller has: its entries, its set (`uploadId`, `chunkSize`, `form`, `closesAt`,
+     `closed`), its message line, its drop zone and file input, its Upload button, and its
+     refresh requests. It renders only the overlay and the high-frequency values of its own card.
+   - When a card's set closes (the timer), hide its drop zone and ask for a refresh. If the server
+     says 409 `closed` when files are added, show in that card: "This upload set is closed. To
+     upload these files, use “Upload another set of files”."
+   - `beforeunload` and the render timer are for the whole page.
+7. **CSS**: move the prototype's styles to `web/static/app.css`. Scope them to the upload page
+   (e.g. `.upload-set`), so that the front page does not change. The page width becomes
+   50rem as in the prototype (see the open decisions).
+8. **Tests**:
+   - `web/upload_page_test.go`: the page with no sets, with a closed set, with an open set (no new
+     card, the `data-set` JSON), and with complete, cancelled and incomplete files; the
+     `sets/{uploadId}` card (also 404 for another session's set) and the `new-set` card;
+     404 for an unknown page.
+   - E2E: change all tests in `e2e/upload_test.go` to the new markup. Use selectors in the card,
+     e.g. `.upload-set:nth-of-type(2) input[type=file]`. Replace `TestNewUpload` with
+     `TestUploadAnotherSet`: upload in card 1, add card 2 and upload there, then add one more file
+     to card 1 while it is open. Keep the tests for drag and drop, errors, cancel, resume after
+     reload and the drop zone that is hidden when the set closes.
+   - E2E: after an upload completes, reload the page and check that the page content is the same
+     as before the reload (the server's render and the client's overlay agree).
+   - E2E: a refresh does not reset the progress of a file that is still uploading in the same
+     card (`hx-morph-skip`), and a click on Cancel works during refreshes.
+   - Take screenshots at 1200px and 400px, in light and dark mode, and compare them with the
+     prototype. Ask the user to run the Safari e2e tests on the host.
+9. **Docs**: update the "Upload set" row in Decisions (each card has its own set; a changed form
+   does not start a new set, because the form of a started set cannot change), Phase 4 item 3–4
+   (replaced by this phase), and this Status line.
+
+Commits: (1) htmltest `<template>`, (2) format helpers, (3) the redesign (server, JS, CSS and the
+changed tests together, so that each commit passes the tests), (4) the new e2e test,
+(5) docs, and delete the prototype when the user accepts the result.
+
+### Decided
+
+- htmx: the server renders the saved state, and htmx refreshes the cards with a morph swap.
+  JS renders only the state of the tab and the high-frequency values (see item 3).
+
+### Open decisions (ask the user)
+
+- **Cards at page load.** Proposal: all sets of the session on this page, and a new card at the
+  bottom only when no set accepts files (no sets, or all closed). Alternative: always a new card
+  at the bottom.
+- **Form values in a new card.** Proposal: fill in the values of the newest set (as now), so that
+  the same person does not type their name again. Alternative: empty form, as in the prototype.
+- **Page width.** Proposal: 50rem, as in the prototype. Now the app uses 70rem.
+- **Many sets.** The session lasts 7 days, so the page can get long. Proposal: no change now.
+  Later, closed sets could be collapsed.
 
 ## Phase 5: Daily notification email
 
