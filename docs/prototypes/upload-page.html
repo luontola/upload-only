@@ -189,6 +189,15 @@
             gap: 0.5rem;
         }
 
+        /* When the file name wraps, the progress stays at the first line. */
+        .file-row:first-child {
+            align-items: flex-start;
+        }
+
+        .file-row:first-child .file-progress {
+            height: 1lh;
+        }
+
         .file-progress progress, .set-total progress {
             width: 10rem;
             margin: 0;
