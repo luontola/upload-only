@@ -159,3 +159,21 @@ func TestFormatBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatBytesOf(t *testing.T) {
+	for _, tc := range []struct {
+		part, size int64
+		want       string
+	}{
+		{0, 0, "0 / 0 B"},
+		{4, 10, "4 / 10 B"},
+		{500, 1_500_000, "0.0 / 1.5 MB"},
+		{1_500_000, 1_500_000, "1.5 / 1.5 MB"},
+		{2_500_000_000, 4_000_000_000, "2.5 / 4.0 GB"},
+		{999_000, 999_950, "1.0 / 1.0 MB"},
+	} {
+		if got := formatBytesOf(tc.part, tc.size); got != tc.want {
+			t.Errorf("formatBytesOf(%d, %d): got %q, want %q", tc.part, tc.size, got, tc.want)
+		}
+	}
+}

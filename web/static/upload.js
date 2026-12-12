@@ -640,16 +640,34 @@ function percent(part, total, complete) {
 
 // formatBytes shows a size in SI units, e.g. "1.5 GB". web/upload_page.go has the same function.
 export function formatBytes(n) {
+    const [divisor, unit] = byteUnit(n);
+    return `${formatIn(n, divisor)} ${unit}`;
+}
+
+// formatBytesOf shows a part of a size, both in the unit of the size, e.g. "2.5 / 4.0 GB".
+// web/upload_page.go has the same function.
+export function formatBytesOf(part, size) {
+    const [divisor, unit] = byteUnit(size);
+    return `${formatIn(part, divisor)} / ${formatIn(size, divisor)} ${unit}`;
+}
+
+function byteUnit(n) {
     if (n < 1000) {
-        return `${n} B`;
+        return [1, "B"];
     }
     let f = n;
+    let divisor = 1;
     for (const unit of ["kB", "MB", "GB", "TB"]) {
         f /= 1000;
+        divisor *= 1000;
         if (f < 999.95 || unit === "TB") {
-            return `${f.toFixed(1)} ${unit}`;
+            return [divisor, unit];
         }
     }
+}
+
+function formatIn(n, divisor) {
+    return divisor === 1 ? String(n) : (n / divisor).toFixed(1);
 }
 
 export function formatDuration(seconds) {
