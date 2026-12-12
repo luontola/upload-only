@@ -255,7 +255,9 @@
         }
 
         /* On wide screens, the second rows of the file cards and the total use
-           the same columns: status, speed and time left (or MD5), size.
+           the same columns: status, speed and time left, size.
+           For a complete file, the status is in the first row, and the MD5 uses
+           the first two columns.
            The first row (name and progress) is not in the columns. */
         @media (width > 40rem) {
             .file-grid {
@@ -296,8 +298,14 @@
                 white-space: normal;
             }
 
-            .file-row > .rate, .file-row > .md5 {
+            .file-row > .rate {
                 grid-column: 2;
+            }
+
+            /* A complete file has no status in the second row, so the MD5 can use that space. */
+            .file-row > .md5 {
+                grid-column: 1 / 3;
+                justify-self: start;
             }
 
             .file-row > .size {
@@ -340,9 +348,9 @@
                 padding: 0.75rem;
             }
 
-            /* The MD5 is long, so it goes on its own line, after the size. */
             .file-row > .md5 {
-                order: 1;
+                flex: 1 1 0;
+                text-align: left;
             }
 
             /* Long IDs and checksums do not fit on a phone. */
@@ -385,10 +393,9 @@
             <li class="file complete">
                 <div class="file-row">
                     <span class="file-name">camera-A_2026-12-10_wedding-ceremony_full.mov</span>
-                    <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                    <span class="status">Complete</span>
                 </div>
                 <div class="file-row">
-                    <span class="status">Complete</span>
                     <span class="md5">MD5 <code>9e107d9d372bb6826bd81d3542a419d6</code></span>
                     <span class="size">14.2 GB</span>
                 </div>
@@ -396,10 +403,9 @@
             <li class="file complete">
                 <div class="file-row">
                     <span class="file-name">audio.wav</span>
-                    <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                    <span class="status">Complete</span>
                 </div>
                 <div class="file-row">
-                    <span class="status">Complete</span>
                     <span class="md5">MD5 <code>e4d909c290d0fb1ca068ffaddf22cbd0</code></span>
                     <span class="size">812 MB</span>
                 </div>
@@ -419,10 +425,9 @@
         <div class="set-total">
             <div class="file-row">
                 <span class="file-name">Total: 2 files</span>
-                <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                <span class="status">Complete</span>
             </div>
             <div class="file-row">
-                <span class="status">Complete</span>
                 <span class="size">15.0 GB</span>
             </div>
         </div>
@@ -461,10 +466,9 @@
             <li class="file complete">
                 <div class="file-row">
                     <span class="file-name">camera-B_part1.mp4</span>
-                    <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                    <span class="status">Complete</span>
                 </div>
                 <div class="file-row">
-                    <span class="status">Complete</span>
                     <span class="md5">MD5 <code>d41d8cd98f00b204e9800998ecf8427e</code></span>
                     <span class="size">3.9 GB</span>
                 </div>
