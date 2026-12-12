@@ -255,13 +255,12 @@
         }
 
         /* On wide screens, the second rows of the file cards and the total use
-           the same columns: status, speed, time left, size.
-           The MD5 uses the speed and time left columns.
+           the same columns: status, speed and time left (or MD5), size.
            The first row (name and progress) is not in the columns. */
         @media (width > 40rem) {
             .file-grid {
                 display: grid;
-                grid-template-columns: 1fr repeat(3, auto);
+                grid-template-columns: 1fr repeat(2, auto);
                 column-gap: 1rem;
             }
 
@@ -297,20 +296,12 @@
                 white-space: normal;
             }
 
-            .file-row > .speed {
+            .file-row > .rate, .file-row > .md5 {
                 grid-column: 2;
             }
 
-            .file-row > .time-left {
-                grid-column: 3;
-            }
-
-            .file-row > .md5 {
-                grid-column: 2 / 4;
-            }
-
             .file-row > .size {
-                grid-column: 4;
+                grid-column: 3;
             }
         }
 
@@ -485,8 +476,7 @@
                 </div>
                 <div class="file-row">
                     <span class="status">Uploading <button type="button" class="cancel">Cancel</button></span>
-                    <span class="speed">38.4 MB/s</span>
-                    <span class="time-left">40 s left</span>
+                    <span class="rate">38.4 MB/s, 40 s left</span>
                     <span class="size">2.5 / 4.0 GB</span>
                 </div>
             </li>
@@ -529,8 +519,7 @@
             </div>
             <div class="file-row">
                 <span class="status">Uploading</span>
-                <span class="speed">52.1 MB/s</span>
-                <span class="time-left">2 min left</span>
+                <span class="rate">52.1 MB/s, 2 min left</span>
                 <span class="size">7.1 / 13.1 GB</span>
             </div>
         </div>
