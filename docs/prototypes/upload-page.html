@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<!--
+  Static prototype of the redesigned upload page. Not used by the app.
+  Open this file directly in a browser. It uses the app's vendored Simple.css.
+-->
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Upload to Me</title>
+    <link rel="stylesheet" href="../../web/static/vendor/simple.css"/>
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            grid-template-columns: 1fr min(50rem, 90%) 1fr;
+        }
+
+        /* Upload set card */
+
+        .upload-set {
+            padding: 1rem 1.25rem;
+        }
+
+        .set-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.25rem 1rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .set-header h2 {
+            font-size: 1.25rem;
+            margin: 0;
+        }
+
+        .badge {
+            display: inline-block;
+            font-size: 0.8rem;
+            font-weight: bold;
+            padding: 0.1rem 0.6rem;
+            border-radius: 1rem;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+
+        .badge.new {
+            background: var(--accent-bg);
+            color: var(--text-light);
+            border: 1px solid var(--border);
+        }
+
+        .badge.uploading {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .badge.complete {
+            background: #2e7d32;
+            color: #fff;
+        }
+
+        .upload-id {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0 0 0.75rem;
+        }
+
+        .upload-id code {
+            white-space: nowrap;
+            font-size: 1rem;
+        }
+
+        .upload-id button, .file button, .set-total button {
+            margin: 0;
+            padding: 0.2rem 0.7rem;
+            font-size: 0.85rem;
+        }
+
+        .set-fields {
+            border: none;
+            padding: 0;
+            margin: 0 0 0.75rem;
+        }
+
+        /* Read-only summary of the form values of a started set. */
+        .set-values {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            gap: 0.1rem 1rem;
+            margin: 0 0 0.75rem;
+            font-size: 0.95rem;
+        }
+
+        .set-values dt {
+            color: var(--text-light);
+            font-weight: normal;
+            margin: 0;
+        }
+
+        .set-values dd {
+            margin: 0;
+            overflow-wrap: anywhere;
+            white-space: pre-line;
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: var(--standard-border-radius);
+            padding: 1.25rem;
+            text-align: center;
+            margin: 0 0 0.75rem;
+        }
+
+        .drop-zone.small {
+            padding: 0.6rem;
+            font-size: 0.9rem;
+        }
+
+        .drop-zone label {
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        .drop-zone input {
+            margin: 0;
+        }
+
+        /* File cards */
+
+        .files {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 0.75rem;
+        }
+
+        .file {
+            border: 1px solid var(--border);
+            border-radius: var(--standard-border-radius);
+            padding: 0.5rem 0.75rem;
+            margin: 0 0 0.5rem;
+            background: var(--bg);
+        }
+
+        .file-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem 1rem;
+        }
+
+        .file-row + .file-row {
+            margin-top: 0.25rem;
+            font-size: 0.9rem;
+            color: var(--text-light);
+        }
+
+        /* Only the file name can wrap: it can be very long. */
+        .file-name {
+            flex: 1 1 12rem;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .file-row > :not(.file-name) {
+            white-space: nowrap;
+        }
+
+        .file-progress {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .file-progress progress, .set-total progress {
+            width: 10rem;
+            margin: 0;
+        }
+
+        .file-progress .percent, .set-total .percent {
+            min-width: 3em;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .file-row .status {
+            font-weight: bold;
+            color: var(--text);
+        }
+
+        .file-row .action {
+            margin-left: auto;
+        }
+
+        .file.complete .status {
+            color: #2e7d32;
+        }
+
+        .file.error .status {
+            color: #c62828;
+            white-space: normal;
+        }
+
+        .file.cancelled {
+            opacity: 0.6;
+        }
+
+        .file.cancelled .file-name {
+            text-decoration: line-through;
+        }
+
+        .md5 code {
+            font-size: 0.85rem;
+        }
+
+        /* Set total */
+
+        .set-total {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem 1rem;
+            padding: 0.5rem 0.75rem;
+            border-top: 1px solid var(--border);
+            margin-bottom: 0.75rem;
+        }
+
+        .set-total > * {
+            white-space: nowrap;
+        }
+
+        .set-total .label {
+            font-weight: bold;
+            flex: 1 1 auto;
+        }
+
+        .set-total .file-progress {
+            flex: 0 0 auto;
+        }
+
+        .set-actions {
+            margin: 0;
+        }
+
+        .set-actions button {
+            margin: 0;
+        }
+
+        .help {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin: 0;
+        }
+
+        .help code {
+            white-space: nowrap;
+        }
+
+        #add-set {
+            width: 100%;
+        }
+
+        /* On narrow screens, the progress bar uses the full width. */
+        @media (max-width: 40rem) {
+            .file-progress {
+                flex: 1 1 100%;
+            }
+
+            .file-progress progress {
+                flex: 1 1 auto;
+            }
+
+            .upload-set {
+                padding: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Upload to Me</h1>
+</header>
+<main>
+
+    <!-- ============================================================
+         Set 1: complete
+         ============================================================ -->
+    <article class="upload-set" id="set-1">
+        <div class="set-header">
+            <h2>Upload set 1</h2>
+            <span class="badge complete">Complete</span>
+        </div>
+
+        <p class="upload-id">
+            Upload ID: <code>2026-12-12_093015_John_Doe_k3f9</code>
+            <button type="button" class="copy">Copy upload ID</button>
+        </p>
+
+        <dl class="set-values">
+            <dt>Your name</dt>
+            <dd>John Doe</dd>
+            <dt>Comments</dt>
+            <dd>Raw footage from Saturday. The second camera is in the next set.</dd>
+        </dl>
+
+        <ul class="files">
+            <li class="file complete">
+                <div class="file-row">
+                    <span class="file-name">camera-A_2026-12-10_wedding-ceremony_full.mov</span>
+                    <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Complete</span>
+                    <span class="size">14.2 GB</span>
+                    <span class="md5">MD5 <code>9e107d9d372bb6826bd81d3542a419d6</code></span>
+                </div>
+            </li>
+            <li class="file complete">
+                <div class="file-row">
+                    <span class="file-name">audio.wav</span>
+                    <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Complete</span>
+                    <span class="size">812 MB</span>
+                    <span class="md5">MD5 <code>e4d909c290d0fb1ca068ffaddf22cbd0</code></span>
+                </div>
+            </li>
+            <li class="file cancelled">
+                <div class="file-row">
+                    <span class="file-name">IMG_0042 (copy).jpg</span>
+                    <span class="file-progress"><progress max="100" value="37"></progress><span class="percent">37%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Cancelled</span>
+                    <span class="size">4.1 MB</span>
+                </div>
+            </li>
+        </ul>
+
+        <div class="set-total">
+            <span class="label">Total: 2 files</span>
+            <span class="size">15.0 GB</span>
+            <span class="status">Complete</span>
+        </div>
+
+        <p class="help">
+            To check the MD5 of a file on your computer, use the command
+            <code>md5sum FILE</code> (Linux), <code>md5 FILE</code> (macOS)
+            or <code>certutil -hashfile FILE MD5</code> (Windows).
+        </p>
+    </article>
+
+    <!-- ============================================================
+         Set 2: uploading
+         ============================================================ -->
+    <article class="upload-set" id="set-2">
+        <div class="set-header">
+            <h2>Upload set 2</h2>
+            <span class="badge uploading">Uploading</span>
+        </div>
+
+        <p class="upload-id">
+            Upload ID: <code>2026-12-12_101244_John_Doe_p7qx</code>
+            <button type="button" class="copy">Copy upload ID</button>
+        </p>
+
+        <dl class="set-values">
+            <dt>Your name</dt>
+            <dd>John Doe</dd>
+            <dt>Comments</dt>
+            <dd>Second camera.</dd>
+        </dl>
+
+        <ul class="files">
+            <li class="file complete">
+                <div class="file-row">
+                    <span class="file-name">camera-B_part1.mp4</span>
+                    <span class="file-progress"><progress max="100" value="100"></progress><span class="percent">100%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Complete</span>
+                    <span class="size">3.9 GB</span>
+                    <span class="md5">MD5 <code>d41d8cd98f00b204e9800998ecf8427e</code></span>
+                </div>
+            </li>
+            <li class="file uploading">
+                <div class="file-row">
+                    <span class="file-name">camera-B_part2_this-file-has-a-very-long-name-that-wraps-to-the-next-line-on-small-screens.mp4</span>
+                    <span class="file-progress"><progress max="100" value="62"></progress><span class="percent">62%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Uploading</span>
+                    <span class="size">2.5 / 4.0 GB</span>
+                    <span class="speed">38.4 MB/s</span>
+                    <span class="time-left">40 s left</span>
+                    <span class="action"><button type="button">Cancel</button></span>
+                </div>
+            </li>
+            <li class="file uploading">
+                <div class="file-row">
+                    <span class="file-name">camera-B_part3.mp4</span>
+                    <span class="file-progress"><progress max="100" value="18"></progress><span class="percent">18%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Connection problem. Trying again…</span>
+                    <span class="size">0.7 / 4.0 GB</span>
+                    <span class="action"><button type="button">Cancel</button></span>
+                </div>
+            </li>
+            <li class="file queued">
+                <div class="file-row">
+                    <span class="file-name">camera-B_part4.mp4</span>
+                    <span class="file-progress"><progress max="100" value="0"></progress><span class="percent">0%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">Waiting</span>
+                    <span class="size">1.2 GB</span>
+                    <span class="action"><button type="button">Cancel</button></span>
+                </div>
+            </li>
+            <li class="file error">
+                <div class="file-row">
+                    <span class="file-name">notes.txt</span>
+                    <span class="file-progress"><progress max="100" value="0"></progress><span class="percent">0%</span></span>
+                </div>
+                <div class="file-row">
+                    <span class="status">The server does not have enough free disk space.</span>
+                    <span class="size">2 KB</span>
+                </div>
+            </li>
+        </ul>
+
+        <div class="set-total">
+            <span class="label">Total: 5 files</span>
+            <span class="file-progress"><progress max="100" value="54"></progress><span class="percent">54%</span></span>
+            <span class="size">7.1 / 13.1 GB</span>
+            <span class="speed">52.1 MB/s</span>
+            <span class="time-left">2 min left</span>
+        </div>
+
+        <div class="drop-zone small">
+            <label for="files-2">Add more files to this set:</label>
+            <input type="file" id="files-2" multiple/>
+        </div>
+    </article>
+
+    <!-- ============================================================
+         Set 3: new, empty form
+         ============================================================ -->
+    <article class="upload-set" id="set-3">
+        <div class="set-header">
+            <h2>Upload set 3</h2>
+            <span class="badge new">New</span>
+        </div>
+
+        <form>
+            <fieldset class="set-fields">
+                <p>
+                    <label for="name-3">Your name *</label>
+                    <input type="text" id="name-3" name="name" required/>
+                </p>
+                <p>
+                    <label for="comments-3">Comments</label>
+                    <textarea id="comments-3" name="comments"></textarea>
+                </p>
+            </fieldset>
+
+            <div class="drop-zone">
+                <label for="files-3">Drop files here, or select them:</label>
+                <input type="file" id="files-3" multiple/>
+            </div>
+
+            <p class="set-actions">
+                <button type="button" disabled>Upload</button>
+            </p>
+        </form>
+    </article>
+
+    <p>
+        <button type="button" id="add-set">Upload another set of files</button>
+    </p>
+
+</main>
+<footer>
+    <p><a href="/">Upload Only</a> · <a href="https://github.com/luontola/upload-only">Source code</a></p>
+</footer>
+<script>
+    // Prototype only: append a copy of the empty set card.
+    let count = 3;
+    document.getElementById("add-set").addEventListener("click", () => {
+        const template = document.getElementById("set-3");
+        const card = template.cloneNode(true);
+        count++;
+        card.id = `set-${count}`;
+        card.querySelector("h2").textContent = `Upload set ${count}`;
+        card.querySelectorAll("[id]").forEach(el => el.id = el.id.replace(/-\d+$/, `-${count}`));
+        card.querySelectorAll("label[for]").forEach(el => el.htmlFor = el.htmlFor.replace(/-\d+$/, `-${count}`));
+        card.querySelectorAll("input, textarea").forEach(el => el.value = "");
+        template.parentElement.insertBefore(card, document.getElementById("add-set").parentElement);
+        card.scrollIntoView({behavior: "smooth"});
+    });
+</script>
+</body>
+</html>
