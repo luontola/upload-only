@@ -377,7 +377,8 @@ Notes for later phases:
 
 ## Phase 4b: Upload page redesign
 
-The design is in the static prototype `docs/prototypes/upload-page.html`. Open it in a browser.
+The design was made as a static prototype, `docs/prototypes/upload-page.html`. The implementation
+replaced it, and the prototype was deleted. To see it: `git show 646b900:docs/prototypes/upload-page.html`.
 The page must look like the prototype, at desktop width and at phone width (400px).
 
 ### What changes for the user
@@ -511,7 +512,7 @@ The page must look like the prototype, at desktop width and at phone width (400p
 
 Commits: (1) htmltest `<template>`, (2) format helpers, (3) the redesign (server, JS, CSS and the
 changed tests together, so that each commit passes the tests), (4) the new e2e test,
-(5) docs, and delete the prototype when the user accepts the result.
+(5) docs, and (6) delete the prototype when the user accepts the result.
 
 ### Done
 
