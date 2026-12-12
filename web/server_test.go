@@ -92,13 +92,13 @@ func TestUploadPage(t *testing.T) {
 	got := htmltest.Visualize(rec.Body.String())
 	want := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
+		"## Upload set 1 " +
+		"New " +
 		"Your name [] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: [files] " +
 		"Upload " +
-		"New upload " +
-		"## Your uploads " +
-		"You have not uploaded files yet. " +
+		"Upload another set of files " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
@@ -109,12 +109,12 @@ func TestUploadPageFormControls(t *testing.T) {
 	got := formControls(t, get(t, "/me").Body.String())
 
 	want := []string{
-		`<fieldset id="form-fields">`,
-		`<input type="text" id="field-name" name="name" maxlength="1000" required="" value=""/>`,
-		`<textarea id="field-comments" name="comments" maxlength="1000"></textarea>`,
-		`<input type="file" id="files" multiple="" data-test-icon="[files]"/>`,
-		`<button type="button" id="upload-button" disabled="">`,
-		`<button type="button" id="new-upload">`,
+		`<input type="text" name="name" maxlength="1000" required="" value=""/>`,
+		`<textarea name="comments" maxlength="1000"></textarea>`,
+		`<input type="file" multiple="" data-test-icon="[files]"/>`,
+		`<button type="submit" class="upload-button" disabled="">`,
+		`<button type="button" id="add-set">`,
+		`<button type="button" class="cancel">`, // in the template of a file card
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("form controls\ngot  %q\nwant %q", got, want)
@@ -162,11 +162,11 @@ func TestUploadPageWithoutFields(t *testing.T) {
 	got := htmltest.Visualize(rec.Body.String())
 	want := htmltest.NormalizeWhitespace("Upload <Other> " +
 		"# Upload <Other> " +
+		"## Upload set 1 " +
+		"New " +
 		"Drop files here, or select them: [files] " +
 		"Upload " +
-		"New upload " +
-		"## Your uploads " +
-		"You have not uploaded files yet. " +
+		"Upload another set of files " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)

@@ -54,7 +54,8 @@ func NewHandler(opts Options) http.Handler {
 	}
 	mux.Handle("GET /{$}", page(templ.Handler(HomePage(opts.Pages.Pages))))
 	mux.Handle("GET /{page}", page(http.HandlerFunc(opts.uploadPage)))
-	mux.Handle("GET /{page}/sets", page(http.HandlerFunc(opts.yourUploadsFragment)))
+	mux.Handle("GET /{page}/sets/{uploadID}", page(http.HandlerFunc(opts.setCardFragment)))
+	mux.Handle("GET /{page}/new-set", page(http.HandlerFunc(opts.newSetFragment)))
 	(&api{opts: opts}).routes(mux)
 	mux.Handle("/", noCache(http.HandlerFunc(notFound)))
 	return securityHeaders(sameOrigin(opts.TrustedProxies, mux))

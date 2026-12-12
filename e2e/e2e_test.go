@@ -251,7 +251,7 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 		if err := s.WaitFor(`return document.title === "Upload to TDD MOOC"`, 5*time.Second); err != nil {
 			t.Fatal(err)
 		}
-		field, err := s.FindElement("#field-studentNumber")
+		field, err := s.FindElement("[name=studentNumber]")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -262,13 +262,13 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 		got = pageContent(t, s)
 		want = htmltest.NormalizeWhitespace("Upload to TDD MOOC " +
 			"# Upload to TDD MOOC " +
+			"## Upload set 1 " +
+			"New " +
 			"Student number [12345] " +
 			"GitHub username [] " +
 			"Drop files here, or select them: [files] " +
 			"Upload " +
-			"New upload " +
-			"## Your uploads " +
-			"You have not uploaded files yet. " +
+			"Upload another set of files " +
 			footer)
 		if got != want {
 			t.Errorf("upload page\ngot  %q\nwant %q", got, want)

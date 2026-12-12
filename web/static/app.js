@@ -1,5 +1,5 @@
 import htmx from "./vendor/htmx.esm.js";
-import {initUploadForm} from "./upload.js";
+import {initUploadPage} from "./upload.js";
 
 // "Copy upload ID" buttons. htmx replaces the list, so listen on the document.
 document.addEventListener("click", async event => {
@@ -17,9 +17,9 @@ document.addEventListener("click", async event => {
     setTimeout(() => button.textContent = label, 2000);
 });
 
-const uploadForm = document.getElementById("upload-form");
-if (uploadForm) {
-    initUploadForm(uploadForm);
+const uploadSets = document.getElementById("upload-sets");
+if (uploadSets) {
+    initUploadPage(uploadSets);
 }
 
 document.documentElement.dataset.appReady = "true";

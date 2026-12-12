@@ -1,8 +1,9 @@
 package web
 
 import (
+	"strconv"
+
 	"github.com/luontola/upload-only/internal/config"
-	"github.com/luontola/upload-only/internal/store"
 )
 
 templ layout(title string) {
@@ -47,78 +48,189 @@ templ HomePage(pages []config.Page) {
 
 templ UploadPage(view uploadView) {
 	@layout(view.Page.Title) {
-		<form id="upload-form" data-page={ view.Page.Path }>
-			<fieldset id="form-fields" disabled?={ view.InSet }>
-				for _, field := range view.Page.Fields {
-					<p>
-						<label for={ fieldID(field) }>{ fieldLabel(field) }</label>
-						switch field.Type {
-							case config.FieldTextarea:
-								<textarea id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }>{ view.Form[field.Name] }</textarea>
-							default:
-								<input type="text" id={ fieldID(field) } name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } value={ view.Form[field.Name] }/>
-						}
-					</p>
-				}
-			</fieldset>
-			<p id="drop-zone">
-				<label for="files">Drop files here, or select them:</label>
-				<input type="file" id="files" multiple data-test-icon="[files]"/>
+		<div id="upload-sets" data-page={ view.Page.Path }>
+			for _, set := range view.Sets {
+				@setCard(set)
+			}
+			if view.NewSet != nil {
+				@newSetCard(*view.NewSet)
+			}
+			<p class="set-message error" id="add-set-message" role="status" hidden></p>
+			<p id="add-set-row">
+				<button type="button" id="add-set">Upload another set of files</button>
 			</p>
-			<table id="file-list" hidden>
-				<thead>
-					<tr><th>File</th><th>Size</th><th>Progress</th><th>Speed</th><th>Time left</th><th>Status</th><th></th></tr>
-				</thead>
-				<tbody></tbody>
-				<tfoot></tfoot>
-			</table>
-			<p id="upload-message" role="status" hidden></p>
-			<p>
-				<button type="button" id="upload-button" disabled hidden?={ view.InSet }>Upload</button>
-				<button type="button" id="new-upload">New upload</button>
-			</p>
-		</form>
+		</div>
+		<template id="file-card-template">
+			@readyFileCard()
+		</template>
 		@templ.JSONScript("upload-state", view.State)
-		@yourUploads(view.Page.Path, view.Sets)
 	}
 }
 
-templ yourUploads(pagePath string, sets []store.SetInfo) {
-	<section id="your-uploads" hx-get={ "/" + pagePath + "/sets" } hx-trigger="uploads-changed from:body" hx-swap="outerHTML">
-		<h2>Your uploads</h2>
-		if len(sets) == 0 {
-			<p>You have not uploaded files yet.</p>
-		} else {
-			for _, set := range sets {
-				<article class="upload-set">
-					<p>
-						Upload ID: <code>{ set.UploadID }</code>
-						<button type="button" class="copy" data-copy={ "Upload ID: " + set.UploadID }>Copy upload ID</button>
-					</p>
-					<table>
-						<thead>
-							<tr><th>File</th><th>Size</th><th>Status</th><th>MD5</th></tr>
-						</thead>
-						<tbody>
-							for _, f := range set.Files {
-								<tr class={ templ.KV("cancelled", f.Status == store.StatusCancelled) }>
-									<td>{ f.Name }</td>
-									<td>{ formatBytes(f.Size) }</td>
-									<td>{ fileStatusText(f) }</td>
-									<td><code>{ f.MD5 }</code></td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				</article>
+templ setCard(set setView) {
+	<article class="upload-set" id={ setElemID(set.UploadID) } data-upload-id={ set.UploadID } { setAttrs(set)... }>
+		<div class="set-header">
+			<h2>Upload set { strconv.Itoa(set.Number) }</h2>
+			<span class={ "badge", set.Badge.Class } id={ badgeElemID(set) } data-text={ set.Badge.Text } data-class={ set.Badge.Class } hx-morph-skip>{ set.Badge.Text }</span>
+		</div>
+		<p class="upload-id">
+			Upload ID: <code>{ set.UploadID }</code>
+			<button type="button" class="copy" data-copy={ "Upload ID: " + set.UploadID }>Copy upload ID</button>
+		</p>
+		if len(set.Values) > 0 {
+			<dl class="set-values">
+				for _, v := range set.Values {
+					<dt>{ v.Label }</dt>
+					<dd>{ v.Value }</dd>
+				}
+			</dl>
+		}
+		<div class="file-grid">
+			<ul class="files">
+				for _, f := range set.Files {
+					@fileCard(f)
+				}
+			</ul>
+			if set.Total != nil {
+				@totalRow(*set.Total)
 			}
-			<p>
+		</div>
+		if set.HasComplete {
+			<p class="help">
 				To check the MD5 of a file on your computer, use the command
 				<code>md5sum FILE</code> (Linux), <code>md5 FILE</code> (macOS)
 				or <code>certutil -hashfile FILE MD5</code> (Windows).
 			</p>
 		}
-	</section>
+		if set.AcceptsFiles {
+			<p class="drop-zone small">
+				<label>
+					Add more files to this set:
+					<input type="file" multiple data-test-icon="[files]"/>
+				</label>
+			</p>
+		}
+		<p class="set-message" id={ "msg-" + set.UploadID } role="status" hx-morph-skip hidden></p>
+	</article>
+}
+
+templ fileCard(f fileView) {
+	<li class={ "file", f.Kind } id={ fileElemID(f.UploadID, f.ID) } data-file-id={ strconv.Itoa(f.ID) }>
+		<div class="file-row">
+			<span class="file-name">{ f.Name }</span>
+			if f.Kind == fileComplete {
+				<span class="status">Complete</span>
+			} else if f.Kind == fileLive {
+				<span class="file-progress" id={ liveElemID("fp", f) } hx-morph-skip>
+					<progress max={ progressMax(f.Size) } value={ strconv.FormatInt(f.Offset, 10) }></progress>
+					<span class="percent">{ percentText(f.Percent) }</span>
+				</span>
+			} else {
+				<span class="file-progress">
+					<progress max={ progressMax(f.Size) } value={ strconv.FormatInt(f.Offset, 10) }></progress>
+					<span class="percent">{ percentText(f.Percent) }</span>
+				</span>
+			}
+		</div>
+		<div class="file-row">
+			if f.Kind == fileComplete {
+				<span class="md5">MD5 <code>{ f.MD5 }</code></span>
+				<span class="size">{ f.SizeText }</span>
+			} else if f.Kind == fileLive {
+				<span class="status live" id={ liveElemID("fs", f) } hx-morph-skip>
+					<span class="status-text">{ f.Status }</span>
+					<button type="button" class="cancel">Cancel</button>
+				</span>
+				<span class="rate" id={ liveElemID("fr", f) } hx-morph-skip></span>
+				<span class="size" id={ liveElemID("fz", f) } hx-morph-skip>{ f.SizeText }</span>
+			} else {
+				<span class="status">{ f.Status }</span>
+				<span class="size">{ f.SizeText }</span>
+			}
+		</div>
+	</li>
+}
+
+// readyFileCard is a file that is added to a new set, but not uploaded yet.
+// upload.js clones it and fills in the name and the size.
+templ readyFileCard() {
+	<li class="file ready">
+		<div class="file-row">
+			<span class="file-name"></span>
+		</div>
+		<div class="file-row">
+			<span class="status live" hx-morph-skip>
+				<span class="status-text">Ready</span>
+				<button type="button" class="cancel">Remove</button>
+			</span>
+			<span class="rate" hx-morph-skip></span>
+			<span class="size" hx-morph-skip></span>
+		</div>
+	</li>
+}
+
+templ totalRow(t totalView) {
+	<div class="set-total">
+		<div class="file-row">
+			<span class="file-name">{ totalText(t.Count) }</span>
+			if t.Complete {
+				<span class="status">Complete</span>
+			} else {
+				<span class="file-progress" id={ "tp-" + t.UploadID } hx-morph-skip>
+					<progress max={ progressMax(t.Size) } value={ strconv.FormatInt(t.Offset, 10) }></progress>
+					<span class="percent">{ percentText(t.Percent) }</span>
+				</span>
+			}
+		</div>
+		<div class="file-row">
+			if !t.Complete {
+				<span class="status live" id={ "ts-" + t.UploadID } data-text={ t.Status } hx-morph-skip>
+					<span class="status-text">{ t.Status }</span>
+				</span>
+				<span class="rate" id={ "tr-" + t.UploadID } hx-morph-skip></span>
+				<span class="size" id={ "tz-" + t.UploadID } hx-morph-skip>{ t.SizeText }</span>
+			} else {
+				<span class="size">{ t.SizeText }</span>
+			}
+		</div>
+	</div>
+}
+
+templ newSetCard(n newSetView) {
+	<article class="upload-set new-set" id={ "new-set-" + strconv.Itoa(n.Number) }>
+		<div class="set-header">
+			<h2>Upload set { strconv.Itoa(n.Number) }</h2>
+			<span class="badge new">New</span>
+		</div>
+		<form class="set-form">
+			for _, field := range n.Page.Fields {
+				<p>
+					<label>
+						{ fieldLabel(field) }
+						switch field.Type {
+							case config.FieldTextarea:
+								<textarea name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }>{ n.Form[field.Name] }</textarea>
+							default:
+								<input type="text" name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } value={ n.Form[field.Name] }/>
+						}
+					</label>
+				</p>
+			}
+			<p class="drop-zone">
+				<label>
+					Drop files here, or select them:
+					<input type="file" multiple data-test-icon="[files]"/>
+				</label>
+			</p>
+			<div class="file-grid">
+				<ul class="files"></ul>
+			</div>
+			<p class="set-message" role="status" hidden></p>
+			<p class="set-actions">
+				<button type="submit" class="upload-button" disabled>Upload</button>
+			</p>
+		</form>
+	</article>
 }
 
 templ NotFoundPage() {

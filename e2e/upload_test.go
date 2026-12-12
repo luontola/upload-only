@@ -44,9 +44,9 @@ func find(t *testing.T, s *webdriver.Session, css string) *webdriver.Element {
 	return e
 }
 
-// click clicks the element like a user. If the layout changes during the click (e.g. htmx
-// replaces the "Your uploads" list), Chrome says "element click intercepted": then try again.
-// If safaridriver says "element not interactable", scroll the element into view and try again.
+// click clicks the element like a user. If the layout changes during the click, or the element
+// is not in view yet (Simple.css scrolls smoothly), Chrome says "element click intercepted" and
+// safaridriver says "element not interactable": then scroll the element into view and try again.
 func click(t *testing.T, s *webdriver.Session, css string) {
 	t.Helper()
 	var err error
@@ -57,9 +57,9 @@ func click(t *testing.T, s *webdriver.Session, css string) {
 			break
 		}
 		switch wdErr.Code {
-		case "element click intercepted":
-		case "element not interactable":
-			script[any](t, s, `document.querySelector(arguments[0]).scrollIntoView({block: "center"})`, css)
+		case "element click intercepted", "element not interactable":
+			// Simple.css scrolls smoothly, so the element may not be in view yet.
+			script[any](t, s, `document.querySelector(arguments[0]).scrollIntoView({block: "center", behavior: "instant"})`, css)
 		default:
 			t.Fatalf("click %s: %v", css, err)
 		}
@@ -96,10 +96,15 @@ func typeText(t *testing.T, s *webdriver.Session, css, text string) {
 	}
 }
 
-// selectFiles selects files with the file input, like a user.
-func selectFiles(t *testing.T, s *webdriver.Session, paths ...string) {
+// card returns the CSS selector of the n:th upload set card (1 = the first).
+func card(n int) string {
+	return fmt.Sprintf("#upload-sets > .upload-set:nth-of-type(%d)", n)
+}
+
+// selectFiles selects files with the file input of the card, like a user.
+func selectFiles(t *testing.T, s *webdriver.Session, card string, paths ...string) {
 	t.Helper()
-	typeText(t, s, "#files", strings.Join(paths, "\n"))
+	typeText(t, s, card+" input[type=file]", strings.Join(paths, "\n"))
 }
 
 func script[T any](t *testing.T, s *webdriver.Session, js string, args ...any) T {
@@ -127,11 +132,12 @@ func eventually[T comparable](t *testing.T, what string, get func() T, want T) {
 	}
 }
 
-// fileStatuses returns the status column of the file list, e.g. "a.bin: Complete|b.bin: Uploading".
-func fileStatuses(t *testing.T, s *webdriver.Session) string {
+// fileStatuses returns the statuses of the files in the card, e.g. "a.bin: Complete|b.bin: Uploading".
+func fileStatuses(t *testing.T, s *webdriver.Session, card string) string {
 	t.Helper()
-	return script[string](t, s, `return [...document.querySelectorAll("#file-list tbody tr")]
-		.map(tr => tr.cells[0].textContent + ": " + tr.cells[5].textContent).join("|")`)
+	return script[string](t, s, `return [...document.querySelectorAll(arguments[0] + " .file")]
+		.map(li => li.querySelector(".file-name").textContent + ": " +
+			(li.querySelector(".status-text") ?? li.querySelector(".status")).textContent).join("|")`, card)
 }
 
 func isDisabled(t *testing.T, s *webdriver.Session, css string) bool {
@@ -139,9 +145,11 @@ func isDisabled(t *testing.T, s *webdriver.Session, css string) bool {
 	return script[bool](t, s, `return document.querySelector(arguments[0]).disabled`, css)
 }
 
-func isHidden(t *testing.T, s *webdriver.Session, css string) bool {
+// isShown tells whether the element exists and is not hidden.
+func isShown(t *testing.T, s *webdriver.Session, css string) bool {
 	t.Helper()
-	return script[bool](t, s, `return document.querySelector(arguments[0]).hidden`, css)
+	return script[bool](t, s, `const e = document.querySelector(arguments[0]);
+		return e !== null && getComputedStyle(e).display !== "none" && !e.closest("[hidden]")`, css)
 }
 
 // testFile writes a file with random content under the project's tmp folder,
@@ -219,27 +227,28 @@ func TestUploadFiles(t *testing.T) {
 		pathB, contentB := testFile(t, "b.bin", 150_000)
 		pathC, _ := testFile(t, "c.bin", 1000)
 		navigate(t, s, app.URL+"/me")
+		c := card(1)
 
-		if !isDisabled(t, s, "#upload-button") {
+		if !isDisabled(t, s, c+" .upload-button") {
 			t.Error("the Upload button is enabled before any files are added")
 		}
-		selectFiles(t, s, pathA, pathB)
-		selectFiles(t, s, pathC)
-		if got := fileStatuses(t, s); got != "a.bin: Ready|b.bin: Ready|c.bin: Ready" {
+		selectFiles(t, s, c, pathA, pathB)
+		selectFiles(t, s, c, pathC)
+		if got := fileStatuses(t, s, c); got != "a.bin: Ready|b.bin: Ready|c.bin: Ready" {
 			t.Errorf("files: got %q", got)
 		}
-		if !isDisabled(t, s, "#upload-button") {
+		if !isDisabled(t, s, c+" .upload-button") {
 			t.Error("the Upload button is enabled before the required fields are filled")
 		}
-		click(t, s, "#file-list tbody tr:nth-child(3) button") // Remove c.bin
-		typeText(t, s, "#field-name", "John Doe")
-		if isDisabled(t, s, "#upload-button") {
+		click(t, s, c+" .file:nth-child(3) .cancel") // Remove c.bin
+		typeText(t, s, c+" [name=name]", "John Doe")
+		if isDisabled(t, s, c+" .upload-button") {
 			t.Fatal("the Upload button is disabled after the files and the required fields")
 		}
 
-		click(t, s, "#upload-button")
+		click(t, s, c+" .upload-button")
 
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "a.bin: Complete|b.bin: Complete")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete|b.bin: Complete")
 		ids := uploadIDs(t, app)
 		if len(ids) != 1 {
 			t.Fatalf("upload sets: got %v", ids)
@@ -251,49 +260,37 @@ func TestUploadFiles(t *testing.T) {
 		if m.Form["name"] != "John Doe" || m.Form["comments"] != "" || len(m.Files) != 2 {
 			t.Errorf("meta.json: got form %v and %d files", m.Form, len(m.Files))
 		}
-		if !isDisabled(t, s, "#form-fields") {
-			t.Error("the form fields are not disabled during the upload set")
-		}
 
-		// "Your uploads" is refreshed with htmx when the files are complete
-		eventually(t, "Your uploads has the MD5", func() bool {
-			return strings.Contains(script[string](t, s, `return document.getElementById("your-uploads").textContent`), md5hex(contentB))
-		}, true)
-		got := pageContent(t, s)
 		want := htmltest.NormalizeWhitespace("Upload to Me " +
 			"# Upload to Me " +
-			"Your name [John Doe] " +
-			"Comments (optional) [] " +
-			"Drop files here, or select them: [files] " +
-			"File Size Progress Speed Time left Status " +
-			"a.bin 300.0 kB 100% Complete " +
-			"b.bin 150.0 kB 100% Complete " +
-			"Total 450.0 kB 100% Complete " +
-			"New upload " +
-			"## Your uploads " +
+			"## Upload set 1 " +
+			"Complete " +
 			"Upload ID: " + id + " Copy upload ID " +
-			"File Size Status MD5 " +
-			"a.bin 300.0 kB Complete " + md5hex(contentA) + " " +
-			"b.bin 150.0 kB Complete " + md5hex(contentB) + " " +
+			"Your name John Doe " +
+			"* a.bin Complete MD5 " + md5hex(contentA) + " 300.0 kB " +
+			"* b.bin Complete MD5 " + md5hex(contentB) + " 150.0 kB " +
+			"Total: 2 files Complete 450.0 kB " +
 			"To check the MD5 of a file on your computer, use the command " +
 			"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
+			"Add more files to this set: [files] " +
+			"Upload another set of files " +
 			footer)
-		if got != want {
-			t.Errorf("page content\ngot  %q\nwant %q", got, want)
+		eventually(t, "page content", func() string { return pageContent(t, s) }, want)
+
+		// the server renders the same page after a reload
+		navigate(t, s, app.URL+"/me")
+		if got := pageContent(t, s); got != want {
+			t.Errorf("page content after reload\ngot  %q\nwant %q", got, want)
 		}
 
 		// "Copy upload ID": reading the clipboard needs permissions, so record what is written to it.
 		script[any](t, s, `window.copied = []; navigator.clipboard.writeText = async text => { window.copied.push(text) }`)
-		// (htmx can replace the list during a WebDriver click, so click with JavaScript)
-		script[any](t, s, `document.querySelector("#your-uploads button.copy").click()`)
+		click(t, s, c+" button.copy")
 		eventually(t, "copied text", func() string {
 			return strings.Join(script[[]string](t, s, `return window.copied`), "|")
 		}, "Upload ID: "+id)
-		if got := find(t, s, "#your-uploads button.copy"); got != nil {
-			text, _ := got.Text()
-			if text != "Copied" {
-				t.Errorf("copy button: got %q", text)
-			}
+		if text, _ := find(t, s, c+" button.copy").Text(); text != "Copied" {
+			t.Errorf("copy button: got %q", text)
 		}
 	})
 }
@@ -301,16 +298,17 @@ func TestUploadFiles(t *testing.T) {
 func TestUploadWithDragAndDrop(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
 		navigate(t, s, app.URL+"/me")
-		typeText(t, s, "#field-name", "Dropper")
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Dropper")
 
 		script[any](t, s, `
 			const dataTransfer = new DataTransfer();
 			dataTransfer.items.add(new File(["hello world"], "hello.txt", {lastModified: 1764590000000}));
-			document.getElementById("drop-zone").dispatchEvent(
-				new DragEvent("drop", {dataTransfer, bubbles: true, cancelable: true}));`)
-		click(t, s, "#upload-button")
+			document.querySelector(arguments[0] + " .drop-zone").dispatchEvent(
+				new DragEvent("drop", {dataTransfer, bubbles: true, cancelable: true}));`, c)
+		click(t, s, c+" .upload-button")
 
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "hello.txt: Complete")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "hello.txt: Complete")
 		assertUploadedFile(t, app, uploadIDs(t, app)[0], "hello.txt", []byte("hello world"))
 	})
 }
@@ -345,12 +343,13 @@ func TestUploadContinuesAfterErrors(t *testing.T) {
 			return false
 		})
 		navigate(t, s, app.URL+"/me")
-		typeText(t, s, "#field-name", "Unlucky")
-		selectFiles(t, s, path)
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Unlucky")
+		selectFiles(t, s, c, path)
 
-		click(t, s, "#upload-button")
+		click(t, s, c+" .upload-button")
 
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "data.bin: Complete")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "data.bin: Complete")
 		id := uploadIDs(t, app)[0]
 		assertUploadedFile(t, app, id, "data.bin", content)
 		statusChecks := 0
@@ -394,22 +393,21 @@ func TestCancelUpload(t *testing.T) {
 		path, _ := testFile(t, "big.bin", 10*chunkSize)
 		holdUploads(t, app, 2)
 		navigate(t, s, app.URL+"/me")
-		typeText(t, s, "#field-name", "Canceller")
-		selectFiles(t, s, path)
-		click(t, s, "#upload-button")
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Canceller")
+		selectFiles(t, s, c, path)
+		click(t, s, c+" .upload-button")
 		eventually(t, "a PUT is held", func() int { return app.countPuts() }, 3)
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Uploading")
 
-		click(t, s, "#file-list tbody tr button") // Cancel
+		click(t, s, c+" .file .cancel")
 
-		eventually(t, "file list", func() string { return fileStatuses(t, s) }, "")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Cancelled")
 		id := uploadIDs(t, app)[0]
 		eventually(t, "status in meta.json", func() string { return readMeta(t, app, id).Files[0].Status }, store.StatusCancelled)
 		if _, err := os.Stat(filepath.Join(app.DataDir, id, ".partial")); !os.IsNotExist(err) {
 			t.Errorf("the partial data was not deleted: %v", err)
 		}
-		eventually(t, "Your uploads", func() bool {
-			return strings.Contains(script[string](t, s, `return document.getElementById("your-uploads").textContent`), "Cancelled")
-		}, true)
 	})
 }
 
@@ -418,27 +416,27 @@ func TestResumeAfterPageReload(t *testing.T) {
 		path, content := testFile(t, "movie.bin", 6*chunkSize)
 		holdUploads(t, app, 2)
 		navigate(t, s, app.URL+"/me")
-		typeText(t, s, "#field-name", "Reloader")
-		selectFiles(t, s, path)
-		click(t, s, "#upload-button")
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Reloader")
+		selectFiles(t, s, c, path)
+		click(t, s, c+" .upload-button")
 		eventually(t, "a PUT is held", func() int { return app.countPuts() }, 3)
 		id := uploadIDs(t, app)[0]
-		eventually(t, "a PUT is held", func() int { return app.countPuts() }, 3)
 
 		// the beforeunload warning must not stop the test's navigation
 		navigate(t, s, app.URL+"/me")
 		app.setIntercept(nil)
 
-		if got := fileStatuses(t, s); got != "movie.bin: Add this file again to continue the upload." {
+		if got := fileStatuses(t, s, c); got != "movie.bin: Add this file again to continue the upload." {
 			t.Errorf("after reload: got %q", got)
 		}
-		if !isDisabled(t, s, "#form-fields") || !isHidden(t, s, "#upload-button") {
-			t.Error("after reload, the form must be disabled and the Upload button hidden")
+		if got := script[int](t, s, `return document.querySelectorAll(".upload-set").length`); got != 1 {
+			t.Errorf("after reload, the page must have only the card of the open set: got %d cards", got)
 		}
 		before := len(app.Requests())
-		selectFiles(t, s, path)
+		selectFiles(t, s, c, path)
 
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "movie.bin: Complete")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "movie.bin: Complete")
 		assertUploadedFile(t, app, id, "movie.bin", content)
 		var firstPut string
 		for _, r := range app.Requests()[before:] {
@@ -456,29 +454,35 @@ func TestResumeAfterPageReload(t *testing.T) {
 	})
 }
 
-func TestNewUpload(t *testing.T) {
+func TestUploadAnotherSet(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
 		pathA, contentA := testFile(t, "first.bin", 1000)
 		pathB, contentB := testFile(t, "second.bin", 2000)
+		pathC, contentC := testFile(t, "third.bin", 3000)
 		navigate(t, s, app.URL+"/me")
-		typeText(t, s, "#field-name", "John")
-		selectFiles(t, s, pathA)
-		click(t, s, "#upload-button")
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "first.bin: Complete")
+		typeText(t, s, card(1)+" [name=name]", "John")
+		selectFiles(t, s, card(1), pathA)
+		click(t, s, card(1)+" .upload-button")
+		eventually(t, "card 1", func() string { return fileStatuses(t, s, card(1)) }, "first.bin: Complete")
 
-		click(t, s, "#new-upload")
+		click(t, s, "#add-set")
 
-		if isDisabled(t, s, "#form-fields") || isHidden(t, s, "#upload-button") {
-			t.Fatal("after New upload, the form must be enabled and the Upload button visible")
+		eventually(t, "card 2 is added", func() bool { return isShown(t, s, card(2)+" .upload-button") }, true)
+		if got := script[string](t, s, `return document.querySelector(arguments[0]).value`, card(2)+" [name=name]"); got != "John" {
+			t.Errorf("the new card must have the form values of the newest set: got %q", got)
 		}
-		if got := script[string](t, s, `return document.getElementById("field-name").value`); got != "John" {
-			t.Errorf("the form values must stay: got %q", got)
+		script[any](t, s, `document.querySelector(arguments[0]).value = ""`, card(2)+" [name=name]")
+		typeText(t, s, card(2)+" [name=name]", "Jane")
+		selectFiles(t, s, card(2), pathB)
+		click(t, s, card(2)+" .upload-button")
+		eventually(t, "card 2", func() string { return fileStatuses(t, s, card(2)) }, "second.bin: Complete")
+
+		// the first set is still open, so it accepts more files
+		selectFiles(t, s, card(1), pathC)
+		eventually(t, "card 1", func() string { return fileStatuses(t, s, card(1)) }, "first.bin: Complete|third.bin: Complete")
+		if got := fileStatuses(t, s, card(2)); got != "second.bin: Complete" {
+			t.Errorf("card 2: got %q", got)
 		}
-		script[any](t, s, `document.getElementById("field-name").value = ""`)
-		typeText(t, s, "#field-name", "Jane")
-		selectFiles(t, s, pathB)
-		click(t, s, "#upload-button")
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "first.bin: Complete|second.bin: Complete")
 
 		// both sets can be made in the same second, so find them by name, not by time
 		ids := uploadIDs(t, app)
@@ -488,7 +492,60 @@ func TestNewUpload(t *testing.T) {
 			t.Fatalf("upload sets: got %v", ids)
 		}
 		assertUploadedFile(t, app, ids[johns], "first.bin", contentA)
+		assertUploadedFile(t, app, ids[johns], "third.bin", contentC)
 		assertUploadedFile(t, app, ids[janes], "second.bin", contentB)
+	})
+}
+
+// A refresh of a card from the server must not replace the elements that upload.js
+// updates for a file that is still uploading.
+func TestRefreshKeepsTheLiveElements(t *testing.T) {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
+		pathBig, _ := testFile(t, "big.bin", 10*chunkSize)
+		pathSmall, _ := testFile(t, "small.bin", 1000)
+		releaseSmall := make(chan struct{})
+		release := make(chan struct{})
+		t.Cleanup(func() { close(release) }) // before the server is closed
+		app.setIntercept(func(w http.ResponseWriter, r *http.Request) bool {
+			if r.Method != http.MethodPut {
+				return false
+			}
+			if strings.HasSuffix(r.URL.Path, "/files/1") { // small.bin waits until the test lets it go
+				select {
+				case <-releaseSmall:
+				case <-release:
+				}
+				return false
+			}
+			if r.Header.Get("Upload-Offset") != "0" { // big.bin stops after the first chunk
+				_, _ = io.Copy(io.Discard, r.Body)
+				select {
+				case <-r.Context().Done():
+				case <-release:
+				}
+				return true
+			}
+			return false
+		})
+		navigate(t, s, app.URL+"/me")
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Refresher")
+		selectFiles(t, s, c, pathBig, pathSmall)
+		click(t, s, c+" .upload-button")
+		big := c + `[data-upload-id] .file[data-file-id="0"]`
+		eventually(t, "the card of the set", func() bool { return isShown(t, s, big+" .status.live") }, true)
+		script[any](t, s, `document.querySelectorAll(arguments[0]).forEach(e => e.marked = true)`,
+			big+" [hx-morph-skip]")
+
+		close(releaseSmall)
+
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Uploading|small.bin: Complete")
+		if got := script[[]bool](t, s, `return [...document.querySelectorAll(arguments[0])].map(e => e.marked === true)`,
+			big+" [hx-morph-skip]"); !slices.Equal(got, []bool{true, true, true, true}) {
+			t.Errorf("the refresh replaced the live elements: got %v", got)
+		}
+		click(t, s, big+" .cancel")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Cancelled|small.bin: Complete")
 	})
 }
 
@@ -496,20 +553,19 @@ func TestDropZoneIsHiddenWhenTheSetCloses(t *testing.T) {
 	eachBrowserWith(t, appOptions{setOpenDuration: 2 * time.Second}, func(t *testing.T, s *webdriver.Session, app *testApp) {
 		path, _ := testFile(t, "a.bin", 1000)
 		navigate(t, s, app.URL+"/me")
-		typeText(t, s, "#field-name", "Closer")
-		selectFiles(t, s, path)
-		click(t, s, "#upload-button")
-		eventually(t, "file statuses", func() string { return fileStatuses(t, s) }, "a.bin: Complete")
-		if isHidden(t, s, "#drop-zone") {
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Closer")
+		selectFiles(t, s, c, path)
+		click(t, s, c+" .upload-button")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete")
+		if !isShown(t, s, c+" .drop-zone") {
 			t.Fatal("the drop zone is hidden while the set is open")
 		}
 
-		eventually(t, "drop zone hidden", func() bool { return isHidden(t, s, "#drop-zone") }, true)
+		eventually(t, "drop zone shown", func() bool { return isShown(t, s, c+" .drop-zone") }, false)
 
-		click(t, s, "#new-upload")
-		if isHidden(t, s, "#drop-zone") {
-			t.Error("the drop zone is hidden after New upload")
-		}
+		click(t, s, "#add-set")
+		eventually(t, "drop zone of card 2", func() bool { return isShown(t, s, card(2)+" .drop-zone") }, true)
 	})
 }
 

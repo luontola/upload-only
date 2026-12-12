@@ -27,6 +27,27 @@ func uploadStateJSON(t *testing.T, page string) string {
 	return ""
 }
 
+// setJSON returns the data-set attribute of the set's card, and whether the card has it.
+func setJSONOf(t *testing.T, page, uploadID string) (string, bool) {
+	t.Helper()
+	doc, err := html.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for n := range doc.Descendants() {
+		if n.Type == html.ElementNode && slices.Contains(n.Attr, html.Attribute{Key: "data-upload-id", Val: uploadID}) {
+			for _, a := range n.Attr {
+				if a.Key == "data-set" {
+					return a.Val, true
+				}
+			}
+			return "", false
+		}
+	}
+	t.Fatalf("no card for %s", uploadID)
+	return "", false
+}
+
 func TestUploadPageWithOpenSet(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
@@ -38,37 +59,63 @@ func TestUploadPageWithOpenSet(t *testing.T) {
 	got := htmltest.Visualize(page)
 	want := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
-		"Your name [John Doe] " +
-		"Comments (optional) [Hi] " +
-		"Drop files here, or select them: [files] " +
-		"New upload " +
-		"## Your uploads " +
+		"## Upload set 1 " +
+		"Incomplete " +
 		"Upload ID: " + id + " Copy upload ID " +
-		"File Size Status MD5 " +
-		"video.mp4 10 B Uploading (40%) " +
-		"empty.txt 0 B Complete d41d8cd98f00b204e9800998ecf8427e " +
+		"Your name John Doe " +
+		"Comments Hi " +
+		"* video.mp4 40% Add this file again to continue the upload. Cancel 4 / 10 B " +
+		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
+		"Total: 2 files 40% Incomplete 4 / 10 B " +
 		"To check the MD5 of a file on your computer, use the command " +
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
+		"Add more files to this set: [files] " +
+		"Upload another set of files " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
 	}
 
-	controls := formControls(t, page)
-	if controls[0] != `<fieldset id="form-fields" disabled="">` {
-		t.Errorf("the form fields are not disabled: %q", controls[0])
-	}
-	if !slices.Contains(controls, `<button type="button" id="upload-button" disabled="" hidden="">`) {
-		t.Errorf("the Upload button is not hidden: %q", controls)
-	}
-
-	gotJSON := uploadStateJSON(t, page)
-	wantJSON := `{"page":"me","openDurationMs":3600000,"incompleteTimeoutMs":21600000,"set":{` +
-		`"uploadId":"` + id + `","chunkSize":4,"form":{"comments":"Hi","name":"John Doe"},` +
-		`"closesInMs":21540000,` +
-		`"files":[{"id":0,"name":"video.mp4","size":10,"lastModified":1764590000000,"offset":4}]}}`
+	gotJSON, _ := setJSONOf(t, page, id)
+	wantJSON := `{"uploadId":"` + id + `","chunkSize":4,"form":{"comments":"Hi","name":"John Doe"},` +
+		`"closesInMs":21540000,"files":[` +
+		`{"id":0,"name":"video.mp4","size":10,"lastModified":1764590000000,"offset":4,"status":"uploading"},` +
+		`{"id":1,"name":"empty.txt","size":0,"lastModified":1764590000000,"offset":0,"status":"complete"}]}`
 	if gotJSON != wantJSON {
-		t.Errorf("upload state\ngot  %s\nwant %s", gotJSON, wantJSON)
+		t.Errorf("set state\ngot  %s\nwant %s", gotJSON, wantJSON)
+	}
+	wantState := `{"page":"me","openDurationMs":3600000,"incompleteTimeoutMs":21600000}`
+	if gotState := uploadStateJSON(t, page); gotState != wantState {
+		t.Errorf("upload state\ngot  %s\nwant %s", gotState, wantState)
+	}
+}
+
+// The elements that upload.js updates have hx-morph-skip, and ids that match only
+// the same kind of element, so that a refresh with htmx morph keeps them.
+func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
+	a := newAPITest(t)
+	id, _ := a.createSet(createBody)
+
+	page := a.request("GET", "/me", "").body
+
+	for _, want := range []string{
+		`<article class="upload-set" id="set-` + id + `" data-upload-id="` + id + `" data-set=`,
+		`<span class="badge incomplete" id="badge-` + id + `-incomplete" data-text="Incomplete" data-class="incomplete" hx-morph-skip>`,
+		`<li class="file live" id="file-` + id + `-0" data-file-id="0">`,
+		`<span class="file-progress" id="fp-` + id + `-0" hx-morph-skip>`,
+		`<span class="status live" id="fs-` + id + `-0" hx-morph-skip>`,
+		`<span class="rate" id="fr-` + id + `-0" hx-morph-skip>`,
+		`<span class="size" id="fz-` + id + `-0" hx-morph-skip>`,
+		`<li class="file complete" id="file-` + id + `-1" data-file-id="1">`,
+		`<span class="file-progress" id="tp-` + id + `" hx-morph-skip>`,
+		`<span class="status live" id="ts-` + id + `" data-text="Incomplete" hx-morph-skip>`,
+		`<span class="rate" id="tr-` + id + `" hx-morph-skip>`,
+		`<span class="size" id="tz-` + id + `" hx-morph-skip>`,
+		`<p class="set-message" id="msg-` + id + `" role="status" hx-morph-skip hidden>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not contain %s", want)
+		}
 	}
 }
 
@@ -83,69 +130,153 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 	got := htmltest.Visualize(page)
 	want := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
+		"## Upload set 1 " +
+		"Incomplete " +
+		"Upload ID: " + id + " Copy upload ID " +
+		"Your name John Doe " +
+		"Comments Hi " +
+		"* video.mp4 40% Incomplete 4 / 10 B " +
+		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
+		"Total: 2 files 40% Incomplete 4 / 10 B " +
+		"To check the MD5 of a file on your computer, use the command " +
+		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
+		"## Upload set 2 " +
+		"New " +
 		"Your name [John Doe] " +
 		"Comments (optional) [Hi] " +
 		"Drop files here, or select them: [files] " +
 		"Upload " +
-		"New upload " +
-		"## Your uploads " +
-		"Upload ID: " + id + " Copy upload ID " +
-		"File Size Status MD5 " +
-		"video.mp4 10 B Incomplete (40%) " +
-		"empty.txt 0 B Complete d41d8cd98f00b204e9800998ecf8427e " +
-		"To check the MD5 of a file on your computer, use the command " +
-		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
+		"Upload another set of files " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
 	}
-	if controls := formControls(t, page); controls[0] != `<fieldset id="form-fields">` {
-		t.Errorf("the form fields are disabled: %q", controls[0])
-	}
-	wantJSON := `{"page":"me","openDurationMs":3600000,"incompleteTimeoutMs":21600000,"set":null}`
-	if gotJSON := uploadStateJSON(t, page); gotJSON != wantJSON {
-		t.Errorf("upload state\ngot  %s\nwant %s", gotJSON, wantJSON)
+	if json, ok := setJSONOf(t, page, id); ok {
+		t.Errorf("a closed set must have no state for upload.js: got %s", json)
 	}
 }
 
-func TestYourUploadsFragment(t *testing.T) {
+func TestSetCardFragment(t *testing.T) {
 	a := newAPITest(t)
 	first, _ := a.createSet(createBody)
+	a.request("DELETE", "/api/sets/"+first+"/files/0", "")
 	a.now = a.now.Add(time.Second)
 	second, _ := a.createSet(`{"page": "me", "form": {"name": "Jane"}, "files": [{"name": "a.bin", "size": 1500000}]}`)
-	a.request("DELETE", "/api/sets/"+first+"/files/0", "")
 
-	resp := a.request("GET", "/me/sets", "")
+	resp := a.request("GET", "/me/sets/"+first, "")
 
 	got := htmltest.Visualize(resp.body)
-	want := htmltest.NormalizeWhitespace("## Your uploads " +
-		"Upload ID: " + second + " Copy upload ID " +
-		"File Size Status MD5 " +
-		"a.bin 1.5 MB Uploading (0%) " +
+	want := htmltest.NormalizeWhitespace("## Upload set 1 " +
+		"Complete " +
 		"Upload ID: " + first + " Copy upload ID " +
-		"File Size Status MD5 " +
-		"video.mp4 10 B Cancelled " +
-		"empty.txt 0 B Complete d41d8cd98f00b204e9800998ecf8427e " +
+		"Your name John Doe " +
+		"Comments Hi " +
+		"* video.mp4 0% Cancelled 10 B " +
+		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
+		"Total: 1 file Complete 0 B " +
 		"To check the MD5 of a file on your computer, use the command " +
-		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows).")
+		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
+		"Add more files to this set: [files]")
 	if got != want {
-		t.Errorf("fragment\ngot  %q\nwant %q", got, want)
+		t.Errorf("first set\ngot  %q\nwant %q", got, want)
 	}
-	if !strings.HasPrefix(resp.body, `<section id="your-uploads" hx-get="/me/sets" hx-trigger="uploads-changed from:body" hx-swap="outerHTML">`) {
-		t.Errorf("htmx attributes: got %.150s", resp.body)
-	}
-	if !strings.Contains(resp.body, `<tr class="cancelled"><td>video.mp4</td>`) {
+	if !strings.Contains(resp.body, `<li class="file cancelled" id="file-`+first+`-0"`) {
 		t.Errorf("the cancelled file has no class: %s", resp.body)
 	}
 	if !strings.Contains(resp.body, `data-copy="Upload ID: `+first+`"`) {
 		t.Errorf("no copy button for %s", first)
 	}
+
+	resp = a.request("GET", "/me/sets/"+second, "")
+
+	got = htmltest.Visualize(resp.body)
+	want = htmltest.NormalizeWhitespace("## Upload set 2 " +
+		"Incomplete " +
+		"Upload ID: " + second + " Copy upload ID " +
+		"Your name Jane " +
+		"* a.bin 0% Add this file again to continue the upload. Cancel 0.0 / 1.5 MB " +
+		"Total: 1 file 0% Incomplete 0.0 / 1.5 MB " +
+		"Add more files to this set: [files]")
+	if got != want {
+		t.Errorf("second set\ngot  %q\nwant %q", got, want)
+	}
 }
 
-func TestYourUploadsFragmentOfUnknownPage(t *testing.T) {
+func TestSetCardFragmentOfAnotherSession(t *testing.T) {
 	a := newAPITest(t)
-	if resp := a.request("GET", "/nope/sets", ""); resp.code != 404 {
+	id, _ := a.createSet(createBody)
+
+	resp := a.request("GET", "/me/sets/"+id, "", "Cookie: "+sessionCookie+"="+otherTestSession)
+
+	if resp.code != 404 {
 		t.Errorf("got %d", resp.code)
+	}
+}
+
+func TestSetCardFragmentOfAnotherPage(t *testing.T) {
+	a := newAPITest(t)
+	id, _ := a.createSet(createBody)
+
+	if resp := a.request("GET", "/other/sets/"+id, ""); resp.code != 404 {
+		t.Errorf("got %d", resp.code)
+	}
+}
+
+func TestNewSetFragment(t *testing.T) {
+	a := newAPITest(t)
+	a.createSet(createBody)
+	a.now = a.now.Add(time.Second)
+	a.createSet(`{"page": "me", "form": {"name": "Jane"}, "files": [{"name": "a.bin", "size": 1500000}]}`)
+
+	resp := a.request("GET", "/me/new-set?number=3", "")
+
+	got := htmltest.Visualize(resp.body)
+	want := htmltest.NormalizeWhitespace("## Upload set 3 " +
+		"New " +
+		"Your name [Jane] " +
+		"Comments (optional) [] " +
+		"Drop files here, or select them: [files] " +
+		"Upload")
+	if got != want {
+		t.Errorf("new set\ngot  %q\nwant %q", got, want)
+	}
+	if !strings.Contains(resp.body, `<article class="upload-set new-set" id="new-set-3">`) {
+		t.Errorf("card: got %.100s", resp.body)
+	}
+}
+
+func TestNewSetFragmentWithoutSets(t *testing.T) {
+	a := newAPITest(t)
+
+	resp := a.request("GET", "/me/new-set?number=1", "")
+
+	got := htmltest.Visualize(resp.body)
+	want := htmltest.NormalizeWhitespace("## Upload set 1 " +
+		"New " +
+		"Your name [] " +
+		"Comments (optional) [] " +
+		"Drop files here, or select them: [files] " +
+		"Upload")
+	if got != want {
+		t.Errorf("new set\ngot  %q\nwant %q", got, want)
+	}
+}
+
+func TestNewSetFragmentWithInvalidNumber(t *testing.T) {
+	a := newAPITest(t)
+	for _, number := range []string{"", "0", "x"} {
+		if resp := a.request("GET", "/me/new-set?number="+number, ""); resp.code != 400 {
+			t.Errorf("number %q: got %d", number, resp.code)
+		}
+	}
+}
+
+func TestFragmentsOfUnknownPage(t *testing.T) {
+	a := newAPITest(t)
+	for _, path := range []string{"/nope/sets/x", "/nope/new-set?number=1"} {
+		if resp := a.request("GET", path, ""); resp.code != 404 {
+			t.Errorf("%s: got %d", path, resp.code)
+		}
 	}
 }
 
