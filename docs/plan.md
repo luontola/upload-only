@@ -12,7 +12,7 @@ because it contains later decisions.
 - [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
-- [ ] Phase 4b: Upload page redesign (one card for each upload set) — in progress
+- [x] Phase 4b: Upload page redesign (one card for each upload set) (the Safari e2e tests need a run on the host)
 - [ ] Phase 5: Daily notification email (Mailgun) — after the first production deployment (Phase 6 first)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
@@ -42,7 +42,7 @@ These were decided with the user. Do not change them without asking.
 | Upload protocol | Custom chunked, resumable upload: `PUT` with an offset. Not tus. |
 | Disk space | Refuse uploads when free space would go below 10 GB (configurable). |
 | Limits | No per-set or per-IP size limits. |
-| Upload set | Files that the user adds go to the same set while the set is **open**: during the upload and for 1 hour after the last activity. After that the set is **closed**, and new files go to a new set. A changed form also starts a new set. See "Set lifecycle" in Phase 3. (This changes the original spec, which said that later files go to a new set.) |
+| Upload set | Each set has its own card on the upload page. Files that the user adds to a card go to its set while the set is **open**: during the upload and for 1 hour after the last activity. After that the set is **closed**, and the user adds a new card ("Upload another set of files"). The form of a started set cannot change. See "Set lifecycle" in Phase 3 and Phase 4b. (This changes the original spec, which said that later files go to a new set.) |
 | Upload ID | `<yyyy-mm-dd>_<HHMMSS>_<name>_<rand4>`, e.g. `2026-12-01_153012_John_Doe_k3f9`. The ID is also the folder name. |
 | Time zone | Server time zone (`time.Local`). Production sets `TZ` in the container. Embed `time/tzdata` so `TZ` works in a distroless image. |
 | Abandoned uploads | A set with incomplete files and no activity for 6 hours is closed (incomplete files are marked as incomplete). |
@@ -328,13 +328,13 @@ Notes for later phases:
      is 409 `busy`; the client aborts its own request first.
 2. UI for each file: name, size, `<progress>`, %, speed, remaining time. Plus one row for the
    totals. Speed = moving average over the last ~10 s. Update the DOM at most a few times a second.
-3. "Your uploads": a list of the session's sets (newest first), each with the Upload ID, a
+3. (Replaced by Phase 4b.) "Your uploads": a list of the session's sets (newest first), each with the Upload ID, a
    "Copy upload ID" button (`navigator.clipboard.writeText("Upload ID: " + id)`), and the files
    with size, status and MD5. Render it on the server with templ (`GET /{path}/sets` fragment)
    and refresh it with htmx when a file completes (e.g. dispatch an event that htmx listens to).
    Show the command to check MD5 yourself: `md5sum FILE` (Linux), `md5 FILE` (macOS),
    `certutil -hashfile FILE MD5` (Windows).
-4. While the set accepts files (see "Set lifecycle" in Phase 3), the "add files" button and the
+4. (Replaced by Phase 4b.) While the set accepts files (see "Set lifecycle" in Phase 3), the "add files" button and the
    drop zone are visible. When the set closes, hide them. Do not show a "until 16:42" time.
    (This replaces the earlier idea that a changed form starts a new set: the form is disabled
    while a set is in use.)
@@ -512,6 +512,29 @@ The page must look like the prototype, at desktop width and at phone width (400p
 Commits: (1) htmltest `<template>`, (2) format helpers, (3) the redesign (server, JS, CSS and the
 changed tests together, so that each commit passes the tests), (4) the new e2e test,
 (5) docs, and delete the prototype when the user accepts the result.
+
+### Done
+
+Notes for later phases:
+- Code: `web/upload_page.go` (view models, `GET /{page}/sets/{uploadId}`, `GET /{page}/new-set`),
+  `web/pages.templ` (`setCard`, `fileCard`, `totalRow`, `newSetCard`, `readyFileCard`),
+  `web/static/upload.js` (`Card` for each card, the shared uploader).
+- upload.js does not use `htmx.ajax`: it fetches the HTML itself (so that it can see errors and
+  try again) and calls `htmx.swap({target, swap: "outerMorph", text})`.
+- upload.js writes only to elements that have `hx-morph-skip`. Each of them has an id, and morph
+  matches an element with an id only to the same id. So the server makes morph replace such an
+  element by rendering a different element, or a different id: e.g. the badge's id contains its
+  text (`badge-<uploadId>-complete`).
+- A refresh comes at most 1 s after the event. Until then, a complete file shows "Complete" with a
+  full progress bar, and gets its green style and MD5 from the server after the refresh.
+- A card with 500 files that are not complete is about 480 kB of HTML (mostly the file cards and
+  the `data-set` JSON), and it is fetched at most once a second. If this is too much, return only
+  the changed file card and the card header (`hx-swap-oob`), or turn on gzip in the reverse proxy.
+- The e2e `click` helper scrolls the element into view at once (`behavior: "instant"`) when the
+  click fails, because Simple.css scrolls smoothly.
+- Screenshots: a temporary e2e test saved the page's HTML (with the asset paths changed to
+  `file://` paths of `web/static/`), and `chrome --headless --screenshot --window-size=W,H`
+  rendered it at 1200px and 400px, and with `--force-dark-mode`.
 
 ### Decided
 
