@@ -12,7 +12,7 @@ because it contains later decisions.
 - [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
-- [ ] Phase 4b: Upload page redesign (one card for each upload set) — plan written, open decisions
+- [ ] Phase 4b: Upload page redesign (one card for each upload set) — in progress
 - [ ] Phase 5: Daily notification email (Mailgun) — after the first production deployment (Phase 6 first)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
@@ -441,12 +441,10 @@ The page must look like the prototype, at desktop width and at phone width (400p
    files that this tab has. In a closed set, the server renders "Incomplete".
 4. **Server** (`web/pages.templ`, `web/upload_page.go`):
    - templ components: `setCard(setView)`, `newSetCard(...)`, `fileCard(fileView)`. The page shows
-     a card for each set of the session on the page (oldest first), and a new card (see the open
-     decisions). The view model calculates the badge, status texts, sizes and percents, so that
+     a card for each set of the session on the page (oldest first), and a new card (see "Decided"). The view model calculates the badge, status texts, sizes and percents, so that
      templ has no logic.
    - `GET /{page}/sets/{uploadId}` returns one set card (the session must own the set; else 404).
-     `GET /{page}/new-set?number=N` returns a new card (the form is filled in as given by the open
-     decisions). Remove `GET /{page}/sets`, the `yourUploads` component and `fileStatusText`.
+     `GET /{page}/new-set?number=N` returns a new card (with the form values of the newest set). Remove `GET /{page}/sets`, the `yourUploads` component and `fileStatusText`.
    - Elements that JS owns have `hx-morph-skip`, so that a refresh does not reset them to the
      server's older values: the progress bar and percent, the rate, the loaded size, and the live
      status. When the saved state changes, the server renders a different element, not the
@@ -490,7 +488,7 @@ The page must look like the prototype, at desktop width and at phone width (400p
    - `beforeunload` and the render timer are for the whole page.
 7. **CSS**: move the prototype's styles to `web/static/app.css`. Scope them to the upload page
    (e.g. `.upload-set`), so that the front page does not change. The page width becomes
-   50rem as in the prototype (see the open decisions).
+   50rem as in the prototype.
 8. **Tests**:
    - `web/upload_page_test.go`: the page with no sets, with a closed set, with an open set (no new
      card, the `data-set` JSON), and with complete, cancelled and incomplete files; the
@@ -519,17 +517,13 @@ changed tests together, so that each commit passes the tests), (4) the new e2e t
 
 - htmx: the server renders the saved state, and htmx refreshes the cards with a morph swap.
   JS renders only the state of the tab and the high-frequency values (see item 3).
+- Cards at page load: all sets of the session on this page, and a new card at the bottom only
+  when no set accepts files (no sets, or all closed).
+- A new card has the form values of the newest set (as before), so that the same person does
+  not type their name again.
+- Page width: 50rem, as in the prototype (before: 70rem).
+- Many sets: no change now. Later, closed sets could be collapsed.
 
-### Open decisions (ask the user)
-
-- **Cards at page load.** Proposal: all sets of the session on this page, and a new card at the
-  bottom only when no set accepts files (no sets, or all closed). Alternative: always a new card
-  at the bottom.
-- **Form values in a new card.** Proposal: fill in the values of the newest set (as now), so that
-  the same person does not type their name again. Alternative: empty form, as in the prototype.
-- **Page width.** Proposal: 50rem, as in the prototype. Now the app uses 70rem.
-- **Many sets.** The session lasts 7 days, so the page can get long. Proposal: no change now.
-  Later, closed sets could be collapsed.
 
 ## Phase 5: Daily notification email
 
