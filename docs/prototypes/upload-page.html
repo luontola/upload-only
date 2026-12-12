@@ -230,6 +230,18 @@
 
         .file.complete {
             border-color: #2e7d32;
+            background: #f1f8f1;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            .file.complete {
+                border-color: #66bb6a;
+                background: #1a2b1b;
+            }
+
+            .file.complete .status {
+                color: #81c784 !important;
+            }
         }
 
         .file.complete .status {
