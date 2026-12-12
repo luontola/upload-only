@@ -167,6 +167,8 @@
         }
 
         .file-row + .file-row {
+            justify-content: flex-end;
+            text-align: right;
             margin-top: 0.25rem;
             color: var(--text-light);
         }
@@ -198,12 +200,11 @@
             font-variant-numeric: tabular-nums;
         }
 
+        /* The status is on the left, and the other items are on the right. */
         .file-row .status {
             color: var(--text);
-        }
-
-        .file-row .action {
-            margin-left: auto;
+            text-align: left;
+            margin-right: auto;
         }
 
         .file.complete .status {
