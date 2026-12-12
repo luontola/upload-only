@@ -14,7 +14,7 @@ import (
 // Visualize parses an HTML document or fragment and returns its visible text.
 // Block elements are replaced with whitespace, and whitespace is normalized.
 //
-// Elements with the hidden attribute are not shown.
+// Elements with the hidden attribute are not shown, nor the content of <template> elements.
 // Headings are prefixed with "# ", "## " etc. and list items with "* ".
 // Text fields and text areas are shown as "[value]" ("[***]" for a password).
 //
@@ -40,7 +40,7 @@ func VisualizeNode(n *html.Node) string {
 	return NormalizeWhitespace(sb.String())
 }
 
-var hiddenTags = set("style", "script", "noscript")
+var hiddenTags = set("style", "script", "noscript", "template")
 var inlineTags = set("a", "abbr", "b", "big", "cite", "code", "em", "i", "small", "span", "strong", "tt")
 
 func set(items ...string) map[string]bool {

@@ -75,6 +75,12 @@ func TestHidesNoscriptElements(t *testing.T) {
 	})
 }
 
+func TestHidesTemplateElements(t *testing.T) {
+	run(t, []testCase{
+		{"template", `x<template><li>foo</li></template>z`, "xz"},
+	})
+}
+
 func TestHidesComments(t *testing.T) {
 	run(t, []testCase{
 		{"comment", "<!-- foo -->", ""},
