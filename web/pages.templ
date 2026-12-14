@@ -233,13 +233,13 @@ templ newSetCard(n newSetView) {
 	</article>
 }
 
-// dropZone has an "Add files" button in place of the browser's own file input. The file
-// input is only visually hidden (not display:none), so that WebDriver can select files with it.
+// dropZone has an "Add files" button in place of the browser's own file input, which is
+// hidden. The button opens the file input's dialog (upload.js).
 templ dropZone(class, text string) {
 	<p class={ class }>
 		<span class="drop-text">{ text }</span>
 		<button type="button" class="add-files">Add files</button>
-		<input type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true"/>
+		<input type="file" multiple hidden/>
 	</p>
 }
 

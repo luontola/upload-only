@@ -102,9 +102,14 @@ func card(n int) string {
 }
 
 // selectFiles selects files with the file input of the card, like a user.
+// The file input is hidden ("Add files" opens it), and WebDriver cannot select files with
+// a hidden input, so it is shown while the files are selected.
 func selectFiles(t *testing.T, s *webdriver.Session, card string, paths ...string) {
 	t.Helper()
-	typeText(t, s, card+" input[type=file]", strings.Join(paths, "\n"))
+	input := card + " input[type=file]"
+	script[any](t, s, `document.querySelector(arguments[0]).hidden = false`, input)
+	typeText(t, s, input, strings.Join(paths, "\n"))
+	script[any](t, s, `const input = document.querySelector(arguments[0]); if (input) input.hidden = true`, input)
 }
 
 func script[T any](t *testing.T, s *webdriver.Session, js string, args ...any) T {
@@ -243,6 +248,7 @@ func TestUploadFiles(t *testing.T) {
 		if !script[bool](t, s, `return window.fileDialogOpened === true`) {
 			t.Error("Add files did not open the file dialog")
 		}
+		script[any](t, s, `delete document.querySelector(arguments[0]).click`, c+" input[type=file]")
 		selectFiles(t, s, c, pathA, pathB)
 		selectFiles(t, s, c, pathC)
 		if got := fileStatuses(t, s, c); got != "a.bin: Ready|b.bin: Ready|c.bin: Ready" {
