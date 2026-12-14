@@ -374,7 +374,7 @@ Notes for later phases:
 - Simple.css sets `display` on buttons, so `app.css` has `[hidden] { display: none !important }`.
   The e2e `pageContent` checks that no element with the hidden attribute is shown.
 - Simple.css scrolls smoothly (also when the user asks for reduced motion), so `app.css` turns
-  it off. With smooth scrolling, the drivers clicked before the scroll ended ("element click
+  it off, and upload.js does not scroll smoothly either. With smooth scrolling, the drivers clicked before the scroll ended ("element click
   intercepted" in Chrome, "element not interactable" in safaridriver), and the e2e `click`
   helper had to scroll with JavaScript and try again.
 

@@ -170,7 +170,7 @@ async function addSet(container, button) {
         await htmx.swap({sourceElement: row, target: row, swap: "beforebegin", text: await res.text()});
         const element = row.previousElementSibling;
         new Card(element);
-        element.scrollIntoView({behavior: "smooth", block: "nearest"});
+        element.scrollIntoView({block: "nearest"});
         element.querySelector("input:not([type=file]), textarea")?.focus({preventScroll: true});
     } catch {
         message.textContent = "Cannot connect to the server. Check your network connection, and try again.";
