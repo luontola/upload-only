@@ -221,7 +221,7 @@ func assertHiddenElementsAreNotShown(t *testing.T, s *webdriver.Session) {
 	}
 }
 
-const footer = "Upload Only · Source code"
+const footer = "Powered by Upload Only"
 
 func TestFrontPageLinksToUploadPages(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {

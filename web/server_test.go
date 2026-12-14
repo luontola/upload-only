@@ -49,7 +49,7 @@ func get(t *testing.T, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
-const footer = "Upload Only · Source code"
+const footer = "Powered by Upload Only"
 
 func TestHomePage(t *testing.T) {
 	rec := get(t, "/")
