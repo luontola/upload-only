@@ -435,6 +435,11 @@ func TestResumeAfterPageReload(t *testing.T) {
 		}
 		before := len(app.Requests())
 		selectFiles(t, s, c, path)
+		if got := fileStatuses(t, s, c); got != "movie.bin: Add this file again to continue the upload.|movie.bin: Ready" {
+			t.Errorf("after adding the file again: got %q", got)
+		}
+
+		click(t, s, c+" .upload-button")
 
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "movie.bin: Complete")
 		assertUploadedFile(t, app, id, "movie.bin", content)
@@ -478,8 +483,22 @@ func TestUploadAnotherSet(t *testing.T) {
 		eventually(t, "card 2", func() string { return fileStatuses(t, s, card(2)) }, "second.bin: Complete")
 
 		// the first set is still open, so it accepts more files
+		if isShown(t, s, card(1)+" .upload-button") {
+			t.Error("card 1 shows the Start uploading button before files are added")
+		}
+		before := len(app.Requests())
 		selectFiles(t, s, card(1), pathC)
+		if got := fileStatuses(t, s, card(1)); got != "first.bin: Complete|third.bin: Ready" {
+			t.Errorf("card 1 after adding a file: got %q", got)
+		}
+		if got := app.Requests()[before:]; slices.ContainsFunc(got, func(r string) bool { return strings.HasPrefix(r, "POST ") }) {
+			t.Errorf("the file must not be added to the set before the user clicks Start uploading: got %q", got)
+		}
+		click(t, s, card(1)+" .upload-button")
 		eventually(t, "card 1", func() string { return fileStatuses(t, s, card(1)) }, "first.bin: Complete|third.bin: Complete")
+		if isShown(t, s, card(1)+" .upload-button") {
+			t.Error("card 1 shows the Start uploading button after the upload")
+		}
 		if got := fileStatuses(t, s, card(2)); got != "second.bin: Complete" {
 			t.Errorf("card 2: got %q", got)
 		}
@@ -494,6 +513,46 @@ func TestUploadAnotherSet(t *testing.T) {
 		assertUploadedFile(t, app, ids[johns], "first.bin", contentA)
 		assertUploadedFile(t, app, ids[johns], "third.bin", contentC)
 		assertUploadedFile(t, app, ids[janes], "second.bin", contentB)
+	})
+}
+
+// Files that the user adds while the set is being made wait until the user clicks
+// "Start uploading" again.
+func TestFilesAddedWhileTheSetIsMadeWaitForTheButton(t *testing.T) {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
+		pathA, contentA := testFile(t, "a.bin", 1000)
+		pathB, contentB := testFile(t, "b.bin", 2000)
+		releaseCreate := make(chan struct{})
+		release := make(chan struct{})
+		t.Cleanup(func() { close(release) }) // before the server is closed
+		app.setIntercept(func(w http.ResponseWriter, r *http.Request) bool {
+			if r.Method == http.MethodPost && r.URL.Path == "/api/sets" {
+				select {
+				case <-releaseCreate:
+				case <-release:
+				}
+			}
+			return false
+		})
+		navigate(t, s, app.URL+"/me")
+		c := card(1)
+		typeText(t, s, c+" [name=name]", "Waiter")
+		selectFiles(t, s, c, pathA)
+		click(t, s, c+" .upload-button")
+		eventually(t, "the set is being made", func() bool { return slices.Contains(app.Requests(), "POST /api/sets") }, true)
+
+		selectFiles(t, s, c, pathB)
+		close(releaseCreate)
+
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete|b.bin: Ready")
+		click(t, s, c+" .upload-button")
+		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete|b.bin: Complete")
+		ids := uploadIDs(t, app)
+		if len(ids) != 1 {
+			t.Fatalf("upload sets: got %v", ids)
+		}
+		assertUploadedFile(t, app, ids[0], "a.bin", contentA)
+		assertUploadedFile(t, app, ids[0], "b.bin", contentB)
 	})
 }
 

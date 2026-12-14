@@ -97,7 +97,7 @@ func TestUploadPage(t *testing.T) {
 		"Your name [] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: [files] " +
-		"Upload " +
+		"Start uploading " +
 		"Upload another set of files " +
 		footer)
 	if got != want {
@@ -165,7 +165,7 @@ func TestUploadPageWithoutFields(t *testing.T) {
 		"## Upload set 1 " +
 		"New " +
 		"Drop files here, or select them: [files] " +
-		"Upload " +
+		"Start uploading " +
 		"Upload another set of files " +
 		footer)
 	if got != want {

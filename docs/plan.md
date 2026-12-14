@@ -313,6 +313,7 @@ Notes for later phases:
      file is added. Pressing it starts the transfer (`POST /api/sets`) and disables the form
      fields. The "add files" button and the drop zone stay enabled: files that are added after
      that go to the same set (`POST /api/sets/{id}/files`) and start at once.
+     (Changed in Phase 4b: the button is "Start uploading", and added files never start at once.)
    - `POST /api/sets` with `fetch`, then upload the chunks with `XMLHttpRequest`, because
      `fetch` has no upload progress in Firefox and Safari. `file.slice(offset, offset + chunkSize)`.
    - Upload 2 files in parallel (HTTP/1.1 has about 6 connections for each host).
@@ -387,17 +388,24 @@ The page must look like the prototype, at desktop width and at phone width (400p
   "current upload" form and "Your uploads" list anymore. The cards are in time order: oldest at
   the top. Under the cards, the button "Upload another set of files" adds a new card.
 - A card has a heading ("Upload set N", N = the position on the page) and a badge:
-  - **New**: the form is editable, files can be added and removed, and the Upload button is shown.
+  - **New**: the form is editable, files can be added and removed, and the "Start uploading"
+    button is shown.
   - **Uploading**: a file of the set is uploading, waiting or retrying.
   - **Complete**: all files that are not cancelled are complete.
   - **Incomplete**: the other cases: the set closed with incomplete files, a file failed, or
     after a page reload, files that must be added again.
-- After the set is made (Upload button), the card shows: the upload ID with "Copy upload ID",
+- After the set is made ("Start uploading"), the card shows: the upload ID with "Copy upload ID",
   the form values as text (`<dl>`, empty values are not shown), the file cards, a total row, and
   while the set is not closed, a small drop zone "Add more files to this set:".
   The MD5 help text ("To check the MD5…", smaller font) is in each card that has a complete file.
 - Many sets can be open at the same time, each in its own card. Files that are added to a card
   go to that card's set. The "New upload" button is removed.
+- Added files are shown right above the drop zone (newest last), with the status "Ready".
+  They never start at once: they wait until the user clicks "Start uploading". In the card of
+  a set, that button is under the drop zone, and is shown only when there are "Ready" files.
+  This is also true for files that are added while the set is being made, and for a file that
+  is added again after a page reload (after "Start uploading", the server finds the earlier
+  upload of the file, and the upload continues in the earlier file card).
 - Each file is a card (`<li>`) with two rows:
   - Row 1: the file name (only it can wrap) and, at the right, the progress bar (10rem) and the
     percent. When the name wraps, the progress stays at the first line. A complete file shows the
@@ -533,6 +541,10 @@ Notes for later phases:
   the changed file card and the card header (`hx-swap-oob`), or turn on gzip in the reverse proxy.
 - The e2e `click` helper scrolls the element into view at once (`behavior: "instant"`) when the
   click fails, because Simple.css scrolls smoothly.
+- The "Ready" files of a card are in `<ul class="files pending">`, which upload.js owns
+  (`id="pending-<uploadId>"`, `hx-morph-skip`). Each "Ready" file card has its own id, so that
+  morph does not change it into the card of another file. After "Start uploading", the file card
+  stays in that list until a refresh brings the server's card of the file.
 - Screenshots: a temporary e2e test saved the page's HTML (with the asset paths changed to
   `file://` paths of `web/static/`), and `chrome --headless --screenshot --window-size=W,H`
   rendered it at 1200px and 400px, and with `--force-dark-mode`.

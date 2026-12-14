@@ -111,7 +111,9 @@ func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
 		`<span class="status live" id="ts-` + id + `" data-text="Incomplete" hx-morph-skip>`,
 		`<span class="rate" id="tr-` + id + `" hx-morph-skip>`,
 		`<span class="size" id="tz-` + id + `" hx-morph-skip>`,
+		`<ul class="files pending" id="pending-` + id + `" hx-morph-skip>`,
 		`<p class="set-message" id="msg-` + id + `" role="status" hx-morph-skip hidden>`,
+		`<p class="set-actions" id="actions-` + id + `" hx-morph-skip hidden>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not contain %s", want)
@@ -145,7 +147,7 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 		"Your name [John Doe] " +
 		"Comments (optional) [Hi] " +
 		"Drop files here, or select them: [files] " +
-		"Upload " +
+		"Start uploading " +
 		"Upload another set of files " +
 		footer)
 	if got != want {
@@ -236,7 +238,7 @@ func TestNewSetFragment(t *testing.T) {
 		"Your name [Jane] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: [files] " +
-		"Upload")
+		"Start uploading")
 	if got != want {
 		t.Errorf("new set\ngot  %q\nwant %q", got, want)
 	}
@@ -256,7 +258,7 @@ func TestNewSetFragmentWithoutSets(t *testing.T) {
 		"Your name [] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: [files] " +
-		"Upload")
+		"Start uploading")
 	if got != want {
 		t.Errorf("new set\ngot  %q\nwant %q", got, want)
 	}

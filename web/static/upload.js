@@ -52,8 +52,10 @@ class Entry {
         this.cancelled = false;
         this.xhr = null;
         this.samples = [];
-        // the file card of a file that is not in a set yet
+        // the file card of a file that the server does not render yet
         this.li = null;
+        // true while the request that adds the file to a set is in progress
+        this.sending = false;
     }
 
     static fromFile(file) {
@@ -70,6 +72,7 @@ class Entry {
 }
 
 let state;
+let pendingFileCount = 0;
 /** @type {Card[]} */
 const cards = [];
 const cardsByElement = new WeakMap();
@@ -93,6 +96,10 @@ export function initUploadPage(container) {
         void cardOf(event.target)?.upload();
     });
     container.addEventListener("click", event => {
+        if (event.target.closest("button.upload-button[type=button]")) {
+            void cardOf(event.target)?.upload();
+            return;
+        }
         const button = event.target.closest("button.cancel");
         if (button) {
             const card = cardOf(button);
@@ -214,6 +221,7 @@ class Card {
         // The set, or null when the user is filling in the form for a new set.
         this.set = null;
         this.creating = false;
+        this.adding = false;
         // the ids of the files that were cancelled in this tab
         this.cancelledIds = new Set();
         this.totalSamples = [];
@@ -229,9 +237,7 @@ class Card {
     syncFromServer() {
         const json = this.element.dataset.set;
         if (!json) {
-            if (this.set) {
-                this.set.closed = true;
-            }
+            this.markClosed();
             return;
         }
         const data = JSON.parse(json);
@@ -271,89 +277,68 @@ class Card {
         return this.entries.find(e => e.li === li);
     }
 
-    // Adding files
+    // Adding files. The files wait until the user clicks "Start uploading".
 
     addFiles(files) {
         if (files.length === 0) {
             return;
         }
         this.clearMessage();
-        if (this.set === null || this.creating) {
-            const template = document.getElementById("file-card-template");
-            const list = this.element.querySelector(".files");
-            for (const file of files) {
-                const entry = Entry.fromFile(file);
-                entry.card = this;
-                entry.li = template.content.firstElementChild.cloneNode(true);
-                entry.li.querySelector(".file-name").textContent = file.name;
-                list.append(entry.li);
-                this.entries.push(entry);
-            }
-        } else if (this.set.closed) {
+        if (this.set?.closed) {
             this.showMessage(CLOSED_TEXT, true);
-        } else {
-            void this.addToSet(files);
+            return;
+        }
+        const template = document.getElementById("file-card-template");
+        const list = this.element.querySelector(".files.pending");
+        for (const file of files) {
+            const entry = Entry.fromFile(file);
+            entry.card = this;
+            entry.li = template.content.firstElementChild.cloneNode(true);
+            // With an id, a refresh does not morph the card into the card of another file.
+            entry.li.id = `pending-file-${++pendingFileCount}`;
+            entry.li.querySelector(".file-name").textContent = file.name;
+            list.append(entry.li);
+            this.entries.push(entry);
         }
         this.updateControls();
         this.render(Date.now());
     }
 
-    async addToSet(files) {
-        const set = this.set;
-        const res = await request("POST", `/api/sets/${encodeURIComponent(set.uploadId)}/files`,
-            {form: set.form, files: files.map(describe)});
-        if (res?.status === 409 && res.body?.error === "closed") {
-            set.closed = true;
-            this.showMessage(CLOSED_TEXT, true);
-            this.updateControls();
-            this.requestRefresh();
-            return;
-        }
-        if (!res?.ok) {
-            this.showMessage(errorMessage(res), true);
-            return;
-        }
-        res.body.files.forEach((f, i) => {
-            // a file that the user added again after a page reload
-            let entry = this.entries.find(e => e.id === f.id && e.status === "waiting");
-            if (entry) {
-                entry.file = files[i];
-            } else {
-                entry = Entry.fromFile(files[i]);
-                entry.card = this;
-                entry.set = set;
-                entry.id = f.id;
-                this.entries.push(entry);
-            }
-            entry.offset = f.offset;
-            entry.status = f.complete ? "complete" : "queued";
-        });
-        this.touch();
-        this.requestRefresh();
-        pump();
-    }
-
-    // Making the set
-
+    // "Start uploading": makes the set, or adds the files to the set.
     async upload() {
-        const form = this.element.querySelector(".set-form");
-        if (!form || this.set !== null || this.creating || !form.reportValidity()) {
+        if (this.creating || this.adding) {
             return;
         }
         const pending = this.entries.filter(e => e.status === "pending");
         if (pending.length === 0) {
             return;
         }
+        if (this.set === null) {
+            await this.createSet(pending);
+        } else {
+            await this.addToSet(pending);
+        }
+    }
+
+    async createSet(pending) {
+        const form = this.element.querySelector(".set-form");
+        if (!form.reportValidity()) {
+            return;
+        }
         const values = formValues(form);
         this.creating = true;
+        pending.forEach(e => e.sending = true);
         this.clearMessage();
         this.updateControls();
+        this.render(Date.now());
         const res = await request("POST", "/api/sets",
             {page: state.page, form: values, files: pending.map(e => describe(e.file))});
         this.creating = false;
+        pending.forEach(e => e.sending = false);
         if (!res?.ok) {
             this.showMessage(errorMessage(res), true);
             this.updateControls();
+            this.render(Date.now());
             return;
         }
         this.set = {uploadId: res.body.uploadId, chunkSize: res.body.chunkSize, form: values, closed: false};
@@ -361,16 +346,57 @@ class Card {
             const entry = pending[i];
             entry.set = this.set;
             entry.id = f.id;
-            entry.offset = f.offset;
-            entry.status = f.complete ? "complete" : "queued";
+            start(entry, f);
         });
         this.touch();
-        // files that were added while the set was being made
-        const later = this.entries.filter(e => e.status === "pending");
-        if (later.length > 0) {
-            later.forEach(e => this.remove(e));
-            void this.addToSet(later.map(e => e.file));
+        this.requestRefresh();
+        this.updateControls();
+        pump();
+    }
+
+    async addToSet(pending) {
+        const set = this.set;
+        if (set.closed) {
+            this.showMessage(CLOSED_TEXT, true);
+            return;
         }
+        this.adding = true;
+        pending.forEach(e => e.sending = true);
+        this.clearMessage();
+        this.updateControls();
+        this.render(Date.now());
+        const res = await request("POST", `/api/sets/${encodeURIComponent(set.uploadId)}/files`,
+            {form: set.form, files: pending.map(e => describe(e.file))});
+        this.adding = false;
+        pending.forEach(e => e.sending = false);
+        if (res?.status === 409 && res.body?.error === "closed") {
+            this.markClosed();
+            this.updateControls();
+            this.render(Date.now());
+            this.requestRefresh();
+            return;
+        }
+        if (!res?.ok) {
+            this.showMessage(errorMessage(res), true);
+            this.updateControls();
+            this.render(Date.now());
+            return;
+        }
+        res.body.files.forEach((f, i) => {
+            const entry = pending[i];
+            // A file that the user added again after a page reload continues the earlier upload.
+            const waiting = this.entries.find(e => e.id === f.id && e.status === "waiting");
+            if (waiting) {
+                waiting.file = entry.file;
+                this.remove(entry);
+                start(waiting, f);
+            } else {
+                entry.set = set;
+                entry.id = f.id;
+                start(entry, f);
+            }
+        });
+        this.touch();
         this.requestRefresh();
         this.updateControls();
         pump();
@@ -432,9 +458,20 @@ class Card {
 
     checkClosed() {
         if (this.set && !this.set.closed && Date.now() >= this.set.closesAt) {
-            this.set.closed = true;
+            this.markClosed();
             this.updateControls();
+            this.render(Date.now());
             this.requestRefresh();
+        }
+    }
+
+    markClosed() {
+        if (!this.set || this.set.closed) {
+            return;
+        }
+        this.set.closed = true;
+        if (this.entries.some(e => e.status === "pending")) {
+            this.showMessage(CLOSED_TEXT, true);
         }
     }
 
@@ -498,6 +535,21 @@ class Card {
             this.element = element;
             cardsByElement.set(element, this);
         }
+        // The file cards that upload.js made: when the server renders the file, remove the
+        // card. Otherwise keep it in the list of pending files (the morph removes the cards
+        // from a new card, when it becomes the card of the set).
+        const pendingList = this.element.querySelector(".files.pending");
+        for (const entry of this.entries) {
+            if (!entry.li) {
+                continue;
+            }
+            if (entry.id !== null && document.getElementById(`file-${this.set.uploadId}-${entry.id}`)) {
+                entry.li.remove();
+                entry.li = null;
+            } else if (pendingList && entry.li.parentElement !== pendingList) {
+                pendingList.append(entry.li);
+            }
+        }
         this.syncFromServer();
         this.updateControls();
         this.render(Date.now());
@@ -514,9 +566,17 @@ class Card {
                     field.disabled = this.creating || this.set !== null;
                 }
             }
+        }
+        const button = this.element.querySelector(".upload-button");
+        if (button) {
             const pending = this.entries.some(e => e.status === "pending");
-            const valid = [...form.elements].every(field => !field.name || field.checkValidity());
-            form.querySelector(".upload-button").disabled = this.creating || !pending || !valid;
+            const closed = this.set?.closed ?? false;
+            const valid = !form || [...form.elements].every(field => !field.name || field.checkValidity());
+            button.disabled = this.creating || this.adding || closed || !pending || !valid;
+            if (!form) {
+                // The card of a set shows the button only when there are files to upload.
+                button.parentElement.hidden = closed || !pending;
+            }
         }
         const dropZone = this.element.querySelector(".drop-zone");
         if (dropZone && this.set?.closed) {
@@ -551,7 +611,7 @@ class Card {
         status.classList.toggle("error", entry.status === "failed");
         const button = status.querySelector(".cancel");
         setText(button, entry.status === "pending" ? "Remove" : "Cancel");
-        button.hidden = complete || entry.status === "cancelling";
+        button.hidden = complete || entry.status === "cancelling" || entry.sending;
         const speed = entry.status === "uploading" ? measureSpeed(entry.samples, loaded, now) : null;
         setText(li.querySelector(".rate[hx-morph-skip]"), rateText(speed, entry.size - loaded));
         setText(li.querySelector(".size[hx-morph-skip]"),
@@ -729,6 +789,12 @@ function retryable(res) {
         || res.status === 408 || res.status === 429
         || (res.status === 409 && res.body?.error === "busy")
         || (res.status === 400 && res.body?.error === "incomplete chunk");
+}
+
+// start queues the upload of a file that the server added to the set.
+function start(entry, f) {
+    entry.offset = f.offset;
+    entry.status = f.complete ? "complete" : "queued";
 }
 
 function complete(entry, md5) {
