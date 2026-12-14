@@ -419,6 +419,8 @@ The page must look like the prototype, at desktop width and at phone width (400p
   input in it is transparent and covers it: a click on the button is a click on the input, so
   no JavaScript is needed, and the e2e tests select files with the same element as the user.
 - "Upload another set of files" is as wide as its text, and centered.
+- Password managers (1Password, LastPass, Bitwarden) do not offer to fill in the form fields
+  (`data-1p-ignore`, `data-lpignore="true"`, `data-bwignore`).
 - Each file is a card (`<li>`) with two rows:
   - Row 1: the file name (only it can wrap) and, at the right, the progress bar (10rem) and the
     percent. When the name wraps, the progress stays at the first line. A complete file shows the
