@@ -275,9 +275,9 @@ func TestUploadFiles(t *testing.T) {
 			"* a.bin Complete MD5 " + md5hex(contentA) + " 300.0 kB " +
 			"* b.bin Complete MD5 " + md5hex(contentB) + " 150.0 kB " +
 			"Total: 2 files Complete 450.0 kB " +
+			"Add more files to this set: [files] " +
 			"To check the MD5 of a file on your computer, use the command " +
 			"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
-			"Add more files to this set: [files] " +
 			"Upload another set of files " +
 			footer)
 		eventually(t, "page content", func() string { return pageContent(t, s) }, want)

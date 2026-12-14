@@ -67,9 +67,9 @@ func TestUploadPageWithOpenSet(t *testing.T) {
 		"* video.mp4 40% Add this file again to continue the upload. Cancel 4 / 10 B " +
 		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
 		"Total: 2 files 40% Incomplete 4 / 10 B " +
+		"Add more files to this set: [files] " +
 		"To check the MD5 of a file on your computer, use the command " +
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
-		"Add more files to this set: [files] " +
 		"Upload another set of files " +
 		footer)
 	if got != want {
@@ -176,9 +176,9 @@ func TestSetCardFragment(t *testing.T) {
 		"* video.mp4 0% Cancelled 10 B " +
 		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
 		"Total: 1 file Complete 0 B " +
+		"Add more files to this set: [files] " +
 		"To check the MD5 of a file on your computer, use the command " +
-		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
-		"Add more files to this set: [files]")
+		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows).")
 	if got != want {
 		t.Errorf("first set\ngot  %q\nwant %q", got, want)
 	}

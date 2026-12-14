@@ -397,7 +397,8 @@ The page must look like the prototype, at desktop width and at phone width (400p
 - After the set is made ("Start uploading"), the card shows: the upload ID with "Copy upload ID",
   the form values as text (`<dl>`, empty values are not shown), the file cards, a total row, and
   while the set is not closed, a small drop zone "Add more files to this set:".
-  The MD5 help text ("To check the MD5…", smaller font) is in each card that has a complete file.
+  The MD5 help text ("To check the MD5…", smaller font) is in each card that has a complete file,
+  at the end of the card, below the drop zone.
 - Many sets can be open at the same time, each in its own card. Files that are added to a card
   go to that card's set. The "New upload" button is removed.
 - Added files are shown right above the drop zone (newest last), with the status "Ready",
