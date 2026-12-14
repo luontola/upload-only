@@ -111,7 +111,7 @@ func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
 		`<span class="status live" id="ts-` + id + `" data-text="Incomplete" hx-morph-skip>`,
 		`<span class="rate" id="tr-` + id + `" hx-morph-skip>`,
 		`<span class="size" id="tz-` + id + `" hx-morph-skip>`,
-		`<ul class="files pending" id="pending-` + id + `" hx-morph-skip>`,
+		`<div class="file-grid pending-files" id="pending-` + id + `" hx-morph-skip>`,
 		`<p class="set-message" id="msg-` + id + `" role="status" hx-morph-skip hidden>`,
 		`<p class="set-actions" id="actions-` + id + `" hx-morph-skip hidden>`,
 	} {

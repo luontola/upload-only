@@ -219,6 +219,11 @@ func assertUploadedFile(t *testing.T, app *testApp, uploadID, name string, want 
 	}
 }
 
+func hasFocus(t *testing.T, s *webdriver.Session, selector string) bool {
+	t.Helper()
+	return script[bool](t, s, `return document.activeElement === document.querySelector(arguments[0])`, selector)
+}
+
 // Tests
 
 func TestUploadFiles(t *testing.T) {
@@ -306,6 +311,9 @@ func TestUploadWithDragAndDrop(t *testing.T) {
 			dataTransfer.items.add(new File(["hello world"], "hello.txt", {lastModified: 1764590000000}));
 			document.querySelector(arguments[0] + " .drop-zone").dispatchEvent(
 				new DragEvent("drop", {dataTransfer, bubbles: true, cancelable: true}));`, c)
+		if !hasFocus(t, s, c+" .upload-button") {
+			t.Error("the Start uploading button does not have the focus after adding a file")
+		}
 		click(t, s, c+" .upload-button")
 
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "hello.txt: Complete")
@@ -491,6 +499,12 @@ func TestUploadAnotherSet(t *testing.T) {
 		if got := fileStatuses(t, s, card(1)); got != "first.bin: Complete|third.bin: Ready" {
 			t.Errorf("card 1 after adding a file: got %q", got)
 		}
+		if !isShown(t, s, card(1)+" .pending-files h3") {
+			t.Error("card 1 does not show the Draft heading after adding a file")
+		}
+		if !hasFocus(t, s, card(1)+" .upload-button") {
+			t.Error("the Start uploading button of card 1 does not have the focus after adding a file")
+		}
 		if got := app.Requests()[before:]; slices.ContainsFunc(got, func(r string) bool { return strings.HasPrefix(r, "POST ") }) {
 			t.Errorf("the file must not be added to the set before the user clicks Start uploading: got %q", got)
 		}
@@ -498,6 +512,9 @@ func TestUploadAnotherSet(t *testing.T) {
 		eventually(t, "card 1", func() string { return fileStatuses(t, s, card(1)) }, "first.bin: Complete|third.bin: Complete")
 		if isShown(t, s, card(1)+" .upload-button") {
 			t.Error("card 1 shows the Start uploading button after the upload")
+		}
+		if isShown(t, s, card(1)+" .pending-files h3") {
+			t.Error("card 1 shows the Draft heading after the upload")
 		}
 		if got := fileStatuses(t, s, card(2)); got != "second.bin: Complete" {
 			t.Errorf("card 2: got %q", got)

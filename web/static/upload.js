@@ -302,6 +302,8 @@ class Card {
         }
         this.updateControls();
         this.render(Date.now());
+        // The next step is to click "Start uploading". (A disabled button cannot get the focus.)
+        this.element.querySelector(".upload-button")?.focus();
     }
 
     // "Start uploading": makes the set, or adds the files to the set.
@@ -567,9 +569,13 @@ class Card {
                 }
             }
         }
+        const pending = this.entries.some(e => e.status === "pending");
+        const draftHeading = this.element.querySelector(".pending-files h3");
+        if (draftHeading) {
+            draftHeading.hidden = !pending;
+        }
         const button = this.element.querySelector(".upload-button");
         if (button) {
-            const pending = this.entries.some(e => e.status === "pending");
             const closed = this.set?.closed ?? false;
             const valid = !form || [...form.elements].every(field => !field.name || field.checkValidity());
             button.disabled = this.creating || this.adding || closed || !pending || !valid;

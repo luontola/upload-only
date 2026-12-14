@@ -400,10 +400,12 @@ The page must look like the prototype, at desktop width and at phone width (400p
   The MD5 help text ("To check the MD5…", smaller font) is in each card that has a complete file.
 - Many sets can be open at the same time, each in its own card. Files that are added to a card
   go to that card's set. The "New upload" button is removed.
-- Added files are shown right above the drop zone (newest last), with the status "Ready".
+- Added files are shown right above the drop zone (newest last), with the status "Ready",
+  under the heading "Draft" (shown only when there are "Ready" files).
   They never start at once: they wait until the user clicks "Start uploading". That button is
   between the "Ready" files and the drop zone, at the right. In the card of a set, it is shown
-  only when there are "Ready" files. "Upload another set of files" is as wide as its text, and
+  only when there are "Ready" files. After files are added, the button gets the focus (if it
+  is enabled). The card's error messages are right above the button. "Upload another set of files" is as wide as its text, and
   centered.
   This is also true for files that are added while the set is being made, and for a file that
   is added again after a page reload (after "Start uploading", the server finds the earlier
@@ -543,8 +545,8 @@ Notes for later phases:
   the changed file card and the card header (`hx-swap-oob`), or turn on gzip in the reverse proxy.
 - The e2e `click` helper scrolls the element into view at once (`behavior: "instant"`) when the
   click fails, because Simple.css scrolls smoothly.
-- The "Ready" files of a card are in `<ul class="files pending">`, which upload.js owns
-  (`id="pending-<uploadId>"`, `hx-morph-skip`). Each "Ready" file card has its own id, so that
+- The "Ready" files of a card are in `<ul class="files pending">`, in a wrapper that upload.js
+  owns (`id="pending-<uploadId>"`, `hx-morph-skip`). Each "Ready" file card has its own id, so that
   morph does not change it into the card of another file. After "Start uploading", the file card
   stays in that list until a refresh brings the server's card of the file.
 - Screenshots: a temporary e2e test saved the page's HTML (with the asset paths changed to

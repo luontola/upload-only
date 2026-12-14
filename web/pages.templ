@@ -103,9 +103,11 @@ templ setCard(set setView) {
 			</p>
 		}
 		// The files that the user added, but did not start to upload yet. upload.js renders them.
-		<div class="file-grid">
-			<ul class="files pending" id={ "pending-" + set.UploadID } hx-morph-skip></ul>
+		<div class="file-grid pending-files" id={ "pending-" + set.UploadID } hx-morph-skip>
+			<h3 hidden>Draft</h3>
+			<ul class="files pending"></ul>
 		</div>
+		<p class="set-message" id={ "msg-" + set.UploadID } role="status" hx-morph-skip hidden></p>
 		if set.AcceptsFiles {
 			<p class="set-actions" id={ "actions-" + set.UploadID } hx-morph-skip hidden>
 				<button type="button" class="upload-button">Start uploading</button>
@@ -119,7 +121,6 @@ templ setCard(set setView) {
 				</label>
 			</p>
 		}
-		<p class="set-message" id={ "msg-" + set.UploadID } role="status" hx-morph-skip hidden></p>
 	</article>
 }
 
@@ -225,9 +226,11 @@ templ newSetCard(n newSetView) {
 					</label>
 				</p>
 			}
-			<div class="file-grid">
-				<ul class="files pending" id={ "pending-new-" + strconv.Itoa(n.Number) }></ul>
+			<div class="file-grid pending-files" id={ "pending-new-" + strconv.Itoa(n.Number) }>
+				<h3 hidden>Draft</h3>
+				<ul class="files pending"></ul>
 			</div>
+			<p class="set-message" role="status" hidden></p>
 			<p class="set-actions">
 				<button type="submit" class="upload-button" disabled>Start uploading</button>
 			</p>
@@ -237,7 +240,6 @@ templ newSetCard(n newSetView) {
 					<input type="file" multiple data-test-icon="[files]"/>
 				</label>
 			</p>
-			<p class="set-message" role="status" hidden></p>
 		</form>
 	</article>
 }
