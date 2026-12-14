@@ -67,7 +67,7 @@ func TestUploadPageWithOpenSet(t *testing.T) {
 		"* video.mp4 40% Add this file again to continue the upload. Cancel 4 / 10 B " +
 		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
 		"Total: 2 files 40% Incomplete 4 / 10 B " +
-		"Add more files to this set: [files] " +
+		"Add more files to this set: Add files " +
 		"To check the MD5 of a file on your computer, use the command " +
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
 		"Upload another set of files " +
@@ -146,7 +146,7 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 		"New " +
 		"Your name [John Doe] " +
 		"Comments (optional) [Hi] " +
-		"Drop files here, or select them: [files] " +
+		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
 	if got != want {
@@ -175,7 +175,7 @@ func TestSetCardFragment(t *testing.T) {
 		"* video.mp4 0% Cancelled 10 B " +
 		"* empty.txt Complete MD5 d41d8cd98f00b204e9800998ecf8427e 0 B " +
 		"Total: 1 file Complete 0 B " +
-		"Add more files to this set: [files] " +
+		"Add more files to this set: Add files " +
 		"To check the MD5 of a file on your computer, use the command " +
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows).")
 	if got != want {
@@ -197,7 +197,7 @@ func TestSetCardFragment(t *testing.T) {
 		"Your name Jane " +
 		"* a.bin 0% Add this file again to continue the upload. Cancel 0.0 / 1.5 MB " +
 		"Total: 1 file 0% Incomplete 0.0 / 1.5 MB " +
-		"Add more files to this set: [files]")
+		"Add more files to this set: Add files")
 	if got != want {
 		t.Errorf("second set\ngot  %q\nwant %q", got, want)
 	}
@@ -236,7 +236,7 @@ func TestNewSetFragment(t *testing.T) {
 		"New " +
 		"Your name [Jane] " +
 		"Comments (optional) [] " +
-		"Drop files here, or select them: [files]")
+		"Drop files here, or select them: Add files")
 	if got != want {
 		t.Errorf("new set\ngot  %q\nwant %q", got, want)
 	}
@@ -255,7 +255,7 @@ func TestNewSetFragmentWithoutSets(t *testing.T) {
 		"New " +
 		"Your name [] " +
 		"Comments (optional) [] " +
-		"Drop files here, or select them: [files]")
+		"Drop files here, or select them: Add files")
 	if got != want {
 		t.Errorf("new set\ngot  %q\nwant %q", got, want)
 	}

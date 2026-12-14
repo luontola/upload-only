@@ -403,6 +403,9 @@ The page must look like the prototype, at desktop width and at phone width (400p
   go to that card's set. The "New upload" button is removed.
 - Added files are shown right above the drop zone (newest last), with the status "Ready",
   under the heading "Draft" (shown only when there are "Ready" files).
+- A drop zone has an "Add files" button (centered, as wide as its text) in place of the
+  browser's own file input. The file input is only visually hidden, so that WebDriver can
+  select files with it.
   They never start at once: they wait until the user clicks "Start uploading". That button is
   between the "Ready" files and the drop zone, at the right. It is shown only when there are
   "Ready" files (in a new card, it is disabled until the required fields are filled). After files are added, the button gets the focus (if it

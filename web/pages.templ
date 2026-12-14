@@ -105,12 +105,7 @@ templ setCard(set setView) {
 			<p class="set-actions" id={ "actions-" + set.UploadID } hx-morph-skip hidden>
 				<button type="button" class="upload-button">Start uploading</button>
 			</p>
-			<p class="drop-zone small">
-				<label>
-					Add more files to this set:
-					<input type="file" multiple data-test-icon="[files]"/>
-				</label>
-			</p>
+			@dropZone("drop-zone small", "Add more files to this set:")
 		}
 		if set.HasComplete {
 			<p class="help">
@@ -233,14 +228,19 @@ templ newSetCard(n newSetView) {
 			<p class="set-actions" hidden>
 				<button type="submit" class="upload-button" disabled>Start uploading</button>
 			</p>
-			<p class="drop-zone">
-				<label>
-					Drop files here, or select them:
-					<input type="file" multiple data-test-icon="[files]"/>
-				</label>
-			</p>
+			@dropZone("drop-zone", "Drop files here, or select them:")
 		</form>
 	</article>
+}
+
+// dropZone has an "Add files" button in place of the browser's own file input. The file
+// input is only visually hidden (not display:none), so that WebDriver can select files with it.
+templ dropZone(class, text string) {
+	<p class={ class }>
+		<span class="drop-text">{ text }</span>
+		<button type="button" class="add-files">Add files</button>
+		<input type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true"/>
+	</p>
 }
 
 templ NotFoundPage() {

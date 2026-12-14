@@ -96,7 +96,7 @@ func TestUploadPage(t *testing.T) {
 		"New " +
 		"Your name [] " +
 		"Comments (optional) [] " +
-		"Drop files here, or select them: [files] " +
+		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
 	if got != want {
@@ -111,7 +111,8 @@ func TestUploadPageFormControls(t *testing.T) {
 		`<input type="text" name="name" maxlength="1000" required="" value="" data-1p-ignore=""/>`,
 		`<textarea name="comments" maxlength="1000" data-1p-ignore=""></textarea>`,
 		`<button type="submit" class="upload-button" disabled="">`,
-		`<input type="file" multiple="" data-test-icon="[files]"/>`,
+		`<button type="button" class="add-files">`,
+		`<input type="file" multiple="" class="visually-hidden" tabindex="-1" aria-hidden="true"/>`,
 		`<button type="button" id="add-set">`,
 		`<button type="button" class="cancel">`, // in the template of a file card
 	}
@@ -163,7 +164,7 @@ func TestUploadPageWithoutFields(t *testing.T) {
 		"# Upload <Other> " +
 		"## Upload set 1 " +
 		"New " +
-		"Drop files here, or select them: [files] " +
+		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
 	if got != want {

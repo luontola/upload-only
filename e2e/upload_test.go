@@ -237,6 +237,12 @@ func TestUploadFiles(t *testing.T) {
 		if isShown(t, s, c+" .upload-button") {
 			t.Error("the Start uploading button is shown before any files are added")
 		}
+		// "Add files" opens the browser's file dialog, which WebDriver cannot use.
+		script[any](t, s, `document.querySelector(arguments[0]).click = () => { window.fileDialogOpened = true }`, c+" input[type=file]")
+		click(t, s, c+" .add-files")
+		if !script[bool](t, s, `return window.fileDialogOpened === true`) {
+			t.Error("Add files did not open the file dialog")
+		}
 		selectFiles(t, s, c, pathA, pathB)
 		selectFiles(t, s, c, pathC)
 		if got := fileStatuses(t, s, c); got != "a.bin: Ready|b.bin: Ready|c.bin: Ready" {
@@ -275,7 +281,7 @@ func TestUploadFiles(t *testing.T) {
 			"* a.bin Complete MD5 " + md5hex(contentA) + " 300.0 kB " +
 			"* b.bin Complete MD5 " + md5hex(contentB) + " 150.0 kB " +
 			"Total: 2 files Complete 450.0 kB " +
-			"Add more files to this set: [files] " +
+			"Add more files to this set: Add files " +
 			"To check the MD5 of a file on your computer, use the command " +
 			"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
 			"Upload another set of files " +
