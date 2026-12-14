@@ -108,8 +108,8 @@ func TestUploadPageFormControls(t *testing.T) {
 	got := formControls(t, get(t, "/me").Body.String())
 
 	want := []string{
-		`<input type="text" name="name" maxlength="1000" required="" value=""/>`,
-		`<textarea name="comments" maxlength="1000"></textarea>`,
+		`<input type="text" name="name" maxlength="1000" required="" value="" data-1p-ignore=""/>`,
+		`<textarea name="comments" maxlength="1000" data-1p-ignore=""></textarea>`,
 		`<button type="submit" class="upload-button" disabled="">`,
 		`<input type="file" multiple="" data-test-icon="[files]"/>`,
 		`<button type="button" id="add-set">`,

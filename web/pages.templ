@@ -210,6 +210,7 @@ templ newSetCard(n newSetView) {
 			<h2>Upload set { strconv.Itoa(n.Number) }</h2>
 			<span class="badge new">New</span>
 		</div>
+		// data-1p-ignore: 1Password does not offer to fill in these fields.
 		<form class="set-form">
 			for _, field := range n.Page.Fields {
 				<p>
@@ -217,9 +218,9 @@ templ newSetCard(n newSetView) {
 						{ fieldLabel(field) }
 						switch field.Type {
 							case config.FieldTextarea:
-								<textarea name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required }>{ n.Form[field.Name] }</textarea>
+								<textarea name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } data-1p-ignore>{ n.Form[field.Name] }</textarea>
 							default:
-								<input type="text" name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } value={ n.Form[field.Name] }/>
+								<input type="text" name={ field.Name } maxlength={ maxFieldLengthAttr } required?={ field.Required } value={ n.Form[field.Name] } data-1p-ignore/>
 						}
 					</label>
 				</p>
