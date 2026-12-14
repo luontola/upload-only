@@ -897,7 +897,12 @@ function sleep(ms) {
 }
 
 // measureSpeed returns bytes per second over the last SPEED_WINDOW, or null if it is not known yet.
-function measureSpeed(samples, loaded, now) {
+// The loaded bytes go down when a file is removed from the total (cancelled), or when a chunk is
+// sent again. Then the measurement starts again, because the old samples would give a negative speed.
+export function measureSpeed(samples, loaded, now) {
+    if (samples.length > 0 && loaded < samples[samples.length - 1].loaded) {
+        samples.length = 0;
+    }
     samples.push({time: now, loaded});
     while (samples.length > 2 && samples[0].time < now - SPEED_WINDOW) {
         samples.shift();

@@ -582,6 +582,25 @@ func TestFormatDuration(t *testing.T) {
 	})
 }
 
+// When the loaded bytes go down (a file is cancelled, or a chunk is sent again),
+// the speed is not negative: the measurement starts again.
+func TestMeasureSpeed(t *testing.T) {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
+		navigate(t, s, app.URL+"/me")
+		got := script[[]string](t, s, `
+			const src = document.querySelector("script[type=module]").src;
+			return import(new URL("upload.js", src)).then(m => {
+				const samples = [];
+				return [[0, 0], [1000, 1000], [3000, 2000], [2000, 3000], [4000, 4000], [24000, 14000]]
+					.map(([loaded, now]) => String(m.measureSpeed(samples, loaded, now)));
+			});`)
+		want := []string{"null", "1000", "1500", "null", "2000", "2000"}
+		if !slices.Equal(got, want) {
+			t.Errorf("got  %q\nwant %q", got, want)
+		}
+	})
+}
+
 // A refresh of a card from the server must not replace the elements that upload.js
 // updates for a file that is still uploading.
 func TestRefreshKeepsTheLiveElements(t *testing.T) {
