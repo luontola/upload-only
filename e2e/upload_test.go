@@ -568,6 +568,20 @@ func TestFilesAddedWhileTheSetIsMadeWaitForTheButton(t *testing.T) {
 	})
 }
 
+func TestFormatDuration(t *testing.T) {
+	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
+		navigate(t, s, app.URL+"/me")
+		got := script[[]string](t, s, `
+			const src = document.querySelector("script[type=module]").src;
+			return import(new URL("upload.js", src)).then(m =>
+				[0.2, 59, 60, 299.5, 300, 301, 359, 3599, 3600, 7260, -1, Infinity].map(m.formatDuration));`)
+		want := []string{"1 s", "59 s", "1 min 0 s", "5 min 0 s", "5 min 0 s", "5 min", "5 min", "59 min", "1 h 0 min", "2 h 1 min", "", ""}
+		if !slices.Equal(got, want) {
+			t.Errorf("got  %q\nwant %q", got, want)
+		}
+	})
+}
+
 // A refresh of a card from the server must not replace the elements that upload.js
 // updates for a file that is still uploading.
 func TestRefreshKeepsTheLiveElements(t *testing.T) {

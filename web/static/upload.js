@@ -949,6 +949,7 @@ function formatIn(n, divisor) {
     return divisor === 1 ? String(n) : (n / divisor).toFixed(1);
 }
 
+// formatDuration shows a time left, e.g. "4 min 30 s". Over 5 minutes, seconds are not shown.
 export function formatDuration(seconds) {
     if (!isFinite(seconds) || seconds < 0) {
         return "";
@@ -957,8 +958,11 @@ export function formatDuration(seconds) {
     if (s < 60) {
         return `${s} s`;
     }
-    if (s < 3600) {
+    if (s <= 300) {
         return `${Math.floor(s / 60)} min ${s % 60} s`;
+    }
+    if (s < 3600) {
+        return `${Math.floor(s / 60)} min`;
     }
     return `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
 }
