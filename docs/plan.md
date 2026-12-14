@@ -369,12 +369,13 @@ Notes for later phases:
 - `htmltest.Visualize` does not show elements with the `hidden` attribute.
 - A chunk upload with no progress for 2 minutes is aborted and retried (a dead connection).
 - The e2e tests check content, not layout. After a UI change, take screenshots with
-  `webdriver.Session.Screenshot` (e.g. in a temporary test) and look at them. Use
-  `scrollIntoView({behavior: "instant"})`, because Simple.css scrolls smoothly.
+  `webdriver.Session.Screenshot` (e.g. in a temporary test) and look at them.
 - Simple.css sets `display` on buttons, so `app.css` has `[hidden] { display: none !important }`.
   The e2e `pageContent` checks that no element with the hidden attribute is shown.
-- safaridriver does not always scroll an element into view before a click ("element not
-  interactable"). The e2e `click` helper scrolls it with JavaScript and tries again.
+- Simple.css scrolls smoothly (also when the user asks for reduced motion), so `app.css` turns
+  it off. With smooth scrolling, the drivers clicked before the scroll ended ("element click
+  intercepted" in Chrome, "element not interactable" in safaridriver), and the e2e `click`
+  helper had to scroll with JavaScript and try again.
 
 ## Phase 4b: Upload page redesign
 
@@ -548,8 +549,6 @@ Notes for later phases:
 - A card with 500 files that are not complete is about 480 kB of HTML (mostly the file cards and
   the `data-set` JSON), and it is fetched at most once a second. If this is too much, return only
   the changed file card and the card header (`hx-swap-oob`), or turn on gzip in the reverse proxy.
-- The e2e `click` helper scrolls the element into view at once (`behavior: "instant"`) when the
-  click fails, because Simple.css scrolls smoothly.
 - The "Ready" files of a card are in `<ul class="files pending">`, in a wrapper that upload.js
   owns (`id="pending-<uploadId>"`, `hx-morph-skip`). Each "Ready" file card has its own id, so that
   morph does not change it into the card of another file. After "Start uploading", the file card

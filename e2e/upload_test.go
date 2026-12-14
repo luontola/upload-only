@@ -4,7 +4,6 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -44,28 +43,10 @@ func find(t *testing.T, s *webdriver.Session, css string) *webdriver.Element {
 	return e
 }
 
-// click clicks the element like a user. If the layout changes during the click, or the element
-// is not in view yet (Simple.css scrolls smoothly), Chrome says "element click intercepted" and
-// safaridriver says "element not interactable": then scroll the element into view and try again.
+// click clicks the element like a user.
 func click(t *testing.T, s *webdriver.Session, css string) {
 	t.Helper()
-	var err error
-	for range 10 {
-		err = find(t, s, css).Click()
-		var wdErr *webdriver.Error
-		if !errors.As(err, &wdErr) {
-			break
-		}
-		switch wdErr.Code {
-		case "element click intercepted", "element not interactable":
-			// Simple.css scrolls smoothly, so the element may not be in view yet.
-			script[any](t, s, `document.querySelector(arguments[0]).scrollIntoView({block: "center", behavior: "instant"})`, css)
-		default:
-			t.Fatalf("click %s: %v", css, err)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if err != nil {
+	if err := find(t, s, css).Click(); err != nil {
 		t.Fatalf("click %s: %v\n%s", css, err, describeElement(t, s, css))
 	}
 }
