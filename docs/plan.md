@@ -552,8 +552,8 @@ Notes for later phases:
 - A refresh comes at most 1 s after the event. Until then, a complete file shows "Complete" with a
   full progress bar, and gets its green style and MD5 from the server after the refresh.
 - A card with 500 files that are not complete is about 480 kB of HTML (mostly the file cards and
-  the `data-set` JSON), and it is fetched at most once a second. If this is too much, return only
-  the changed file card and the card header (`hx-swap-oob`), or turn on gzip in the reverse proxy.
+  the `data-set` JSON), and it is fetched at most once a second. Decided: no change. The use case
+  is big files (few refreshes), and nginx has gzip.
 - The "Ready" files of a card are in `<ul class="files pending">`, in a wrapper that upload.js
   owns (`id="pending-<uploadId>"`, `hx-morph-skip`). Each "Ready" file card has its own id, so that
   morph does not change it into the card of another file. After "Start uploading", the file card
