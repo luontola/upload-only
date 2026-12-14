@@ -362,7 +362,7 @@ body {
     margin: 0 0 0.75rem;
 }
 
-.set-message.error {
+.set-message.error, .copy-status.error {
     color: #c62828;
 }
 

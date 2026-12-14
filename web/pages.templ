@@ -76,6 +76,7 @@ templ setCard(set setView) {
 		<p class="upload-id">
 			Upload ID: <code>{ set.UploadID }</code>
 			<button type="button" class="copy" data-copy={ "Upload ID: " + set.UploadID }>Copy upload ID</button>
+			<span class="copy-status" id={ "copy-status-" + set.UploadID } role="status" hx-morph-skip></span>
 		</p>
 		if len(set.Values) > 0 {
 			<dl class="set-values">

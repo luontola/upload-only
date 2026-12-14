@@ -7,15 +7,22 @@ document.addEventListener("click", async event => {
     if (!button) {
         return;
     }
-    const label = button.dataset.label ??= button.textContent;
+    // The status is next to the button, so that the button does not change its size.
+    // role="status": screen readers read the new text.
+    const status = button.parentElement.querySelector(".copy-status");
     try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        button.textContent = "Copied to clipboard";
+        status.textContent = "Copied to clipboard";
+        status.classList.remove("error");
     } catch {
-        button.textContent = "Cannot copy";
+        status.textContent = "Cannot copy. Select the text, and copy it.";
+        status.classList.add("error");
     }
-    setTimeout(() => button.textContent = label, 2000);
+    clearTimeout(copyTimers.get(status));
+    copyTimers.set(status, setTimeout(() => status.textContent = "", 2000));
 });
+
+const copyTimers = new WeakMap();
 
 const uploadSets = document.getElementById("upload-sets");
 if (uploadSets) {
