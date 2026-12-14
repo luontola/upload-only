@@ -111,8 +111,7 @@ func TestUploadPageFormControls(t *testing.T) {
 		`<input type="text" name="name" maxlength="1000" required="" value="" data-1p-ignore=""/>`,
 		`<textarea name="comments" maxlength="1000" data-1p-ignore=""></textarea>`,
 		`<button type="submit" class="upload-button" disabled="">`,
-		`<button type="button" class="add-files">`,
-		`<input type="file" multiple="" hidden=""/>`,
+		`<input type="file" multiple=""/>`,
 		`<button type="button" id="add-set">`,
 		`<button type="button" class="cancel">`, // in the template of a file card
 	}

@@ -233,13 +233,15 @@ templ newSetCard(n newSetView) {
 	</article>
 }
 
-// dropZone has an "Add files" button in place of the browser's own file input, which is
-// hidden. The button opens the file input's dialog (upload.js).
+// dropZone has an "Add files" button in place of the browser's own file input. The file input
+// is transparent, and it covers the button, so a click on the button is a click on the input.
 templ dropZone(class, text string) {
 	<p class={ class }>
 		<span class="drop-text">{ text }</span>
-		<button type="button" class="add-files">Add files</button>
-		<input type="file" multiple hidden/>
+		<label class="button add-files">
+			Add files
+			<input type="file" multiple/>
+		</label>
 	</p>
 }
 

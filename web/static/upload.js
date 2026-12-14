@@ -96,11 +96,6 @@ export function initUploadPage(container) {
         void cardOf(event.target)?.upload();
     });
     container.addEventListener("click", event => {
-        const addFiles = event.target.closest("button.add-files");
-        if (addFiles) {
-            addFiles.parentElement.querySelector("input[type=file]").click();
-            return;
-        }
         if (event.target.closest("button.upload-button[type=button]")) {
             void cardOf(event.target)?.upload();
             return;

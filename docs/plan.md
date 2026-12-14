@@ -404,8 +404,9 @@ The page must look like the prototype, at desktop width and at phone width (400p
 - Added files are shown right above the drop zone (newest last), with the status "Ready",
   under the heading "Draft" (shown only when there are "Ready" files).
 - A drop zone has an "Add files" button (centered, as wide as its text) in place of the
-  browser's own file input, which is hidden. The e2e tests show the file input while they
-  select files with it.
+  browser's own file input. The button is a `<label class="button">` (Simple.css), and the file
+  input in it is transparent and covers it: a click on the button is a click on the input, so
+  no JavaScript is needed, and the e2e tests select files with the same element as the user.
   They never start at once: they wait until the user clicks "Start uploading". That button is
   between the "Ready" files and the drop zone, at the right. It is shown only when there are
   "Ready" files (in a new card, it is disabled until the required fields are filled). After files are added, the button gets the focus (if it
