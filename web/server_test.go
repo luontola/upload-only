@@ -70,7 +70,7 @@ func TestHomePageListsThePages(t *testing.T) {
 
 	want := htmltest.NormalizeWhitespace("Upload Only " +
 		"# Upload Only " +
-		"Upload Only is a web app for uploading large files. The source code is on GitHub. " +
+		"Web app for uploading large files. There is no download. " +
 		"## Upload pages " +
 		"* Upload to Me " +
 		"* Upload <Other> " +

@@ -6,7 +6,8 @@ import (
 	"github.com/luontola/upload-only/internal/config"
 )
 
-templ layout(title string) {
+// layout is the page around the content. The tagline is shown below the title, if it is not empty.
+templ layout(title, tagline string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -20,6 +21,9 @@ templ layout(title string) {
 		<body>
 			<header>
 				<h1>{ title }</h1>
+				if tagline != "" {
+					<p>{ tagline }</p>
+				}
 			</header>
 			<main>
 				{ children... }
@@ -32,11 +36,7 @@ templ layout(title string) {
 }
 
 templ HomePage(pages []config.Page) {
-	@layout("Upload Only") {
-		<p>
-			Upload Only is a web app for uploading large files.
-			The source code is on <a href={ templ.SafeURL(githubURL) }>GitHub</a>.
-		</p>
+	@layout("Upload Only", "Web app for uploading large files. There is no download.") {
 		<h2>Upload pages</h2>
 		<ul id="pages">
 			for _, page := range pages {
@@ -47,7 +47,7 @@ templ HomePage(pages []config.Page) {
 }
 
 templ UploadPage(view uploadView) {
-	@layout(view.Page.Title) {
+	@layout(view.Page.Title, "") {
 		<div id="upload-sets" data-page={ view.Page.Path }>
 			for _, set := range view.Sets {
 				@setCard(set)
@@ -248,7 +248,7 @@ templ dropZone(class, text string) {
 }
 
 templ NotFoundPage() {
-	@layout("Page not found") {
+	@layout("Page not found", "") {
 		<p>There is no page at this address. Go to the <a href="/">front page</a>.</p>
 	}
 }
