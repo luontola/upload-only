@@ -228,14 +228,20 @@ func TestUploadFiles(t *testing.T) {
 		if got := fileStatuses(t, s, c); got != "a.bin: Ready|b.bin: Ready|c.bin: Ready" {
 			t.Errorf("files: got %q", got)
 		}
-		if !isDisabled(t, s, c+" .upload-button") {
-			t.Error("the Start uploading button is enabled before the required fields are filled")
+		if !hasFocus(t, s, c+" .upload-button") {
+			t.Error("the Start uploading button does not have the focus after adding files")
 		}
 		click(t, s, c+" .file:nth-child(3) .cancel") // Remove c.bin
-		typeText(t, s, c+" [name=name]", "John Doe")
-		if isDisabled(t, s, c+" .upload-button") {
-			t.Fatal("the Start uploading button is disabled after the files and the required fields")
+
+		// the browser's form validation shows the required field that is not filled
+		click(t, s, c+" .upload-button")
+		if !hasFocus(t, s, c+" [name=name]") {
+			t.Error("the empty required field does not have the focus after Start uploading")
 		}
+		if got := app.Requests(); slices.ContainsFunc(got, func(r string) bool { return strings.HasPrefix(r, "POST ") }) {
+			t.Errorf("the set must not be made before the required fields are filled: got %q", got)
+		}
+		typeText(t, s, c+" [name=name]", "John Doe")
 
 		click(t, s, c+" .upload-button")
 

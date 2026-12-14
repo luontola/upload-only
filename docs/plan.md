@@ -313,7 +313,8 @@ Notes for later phases:
      file is added. Pressing it starts the transfer (`POST /api/sets`) and disables the form
      fields. The "add files" button and the drop zone stay enabled: files that are added after
      that go to the same set (`POST /api/sets/{id}/files`) and start at once.
-     (Changed in Phase 4b: the button is "Start uploading", and added files never start at once.)
+     (Changed in Phase 4b: the button is "Start uploading", it is enabled also when the
+     required fields are not filled, and added files never start at once.)
    - `POST /api/sets` with `fetch`, then upload the chunks with `XMLHttpRequest`, because
      `fetch` has no upload progress in Firefox and Safari. `file.slice(offset, offset + chunkSize)`.
    - Upload 2 files in parallel (HTTP/1.1 has about 6 connections for each host).
@@ -403,19 +404,21 @@ The page must look like the prototype, at desktop width and at phone width (400p
 - Many sets can be open at the same time, each in its own card. Files that are added to a card
   go to that card's set. The "New upload" button is removed.
 - Added files are shown right above the drop zone (newest last), with the status "Ready",
-  under the heading "Draft" (shown only when there are "Ready" files).
+  under the heading "Draft" (shown only when there are "Ready" files). They never start at
+  once: they wait until the user clicks "Start uploading". This is also true for files that
+  are added while the set is being made, and for a file that is added again after a page
+  reload (after "Start uploading", the server finds the earlier upload of the file, and the
+  upload continues in the earlier file card).
+- "Start uploading" is between the "Ready" files and the drop zone, at the right. It is shown
+  only when there are "Ready" files. It is disabled only while a request is in progress: when
+  a required field is empty, the browser's form validation focuses the field and tells the
+  user to fill it. After files are added, the button gets the focus. The card's error messages
+  are right above the button.
 - A drop zone has an "Add files" button (centered, as wide as its text) in place of the
   browser's own file input. The button is a `<label class="button">` (Simple.css), and the file
   input in it is transparent and covers it: a click on the button is a click on the input, so
   no JavaScript is needed, and the e2e tests select files with the same element as the user.
-  They never start at once: they wait until the user clicks "Start uploading". That button is
-  between the "Ready" files and the drop zone, at the right. It is shown only when there are
-  "Ready" files (in a new card, it is disabled until the required fields are filled). After files are added, the button gets the focus (if it
-  is enabled). The card's error messages are right above the button. "Upload another set of files" is as wide as its text, and
-  centered.
-  This is also true for files that are added while the set is being made, and for a file that
-  is added again after a page reload (after "Start uploading", the server finds the earlier
-  upload of the file, and the upload continues in the earlier file card).
+- "Upload another set of files" is as wide as its text, and centered.
 - Each file is a card (`<li>`) with two rows:
   - Row 1: the file name (only it can wrap) and, at the right, the progress bar (10rem) and the
     percent. When the name wraps, the progress stays at the first line. A complete file shows the

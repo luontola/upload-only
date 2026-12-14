@@ -90,7 +90,6 @@ export function initUploadPage(container) {
             input.value = "";
         }
     });
-    container.addEventListener("input", event => cardOf(event.target)?.updateControls());
     container.addEventListener("submit", event => {
         event.preventDefault();
         void cardOf(event.target)?.upload();
@@ -577,8 +576,9 @@ class Card {
         const button = this.element.querySelector(".upload-button");
         if (button) {
             const closed = this.set?.closed ?? false;
-            const valid = !form || [...form.elements].every(field => !field.name || field.checkValidity());
-            button.disabled = this.creating || this.adding || closed || !pending || !valid;
+            // Not disabled when the form is not filled: the browser's form validation then
+            // shows which field is missing.
+            button.disabled = this.creating || this.adding || closed || !pending;
             // The button is shown only when there are files to upload.
             button.parentElement.hidden = closed || !pending;
         }
