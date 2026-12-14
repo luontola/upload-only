@@ -579,10 +579,8 @@ class Card {
             const closed = this.set?.closed ?? false;
             const valid = !form || [...form.elements].every(field => !field.name || field.checkValidity());
             button.disabled = this.creating || this.adding || closed || !pending || !valid;
-            if (!form) {
-                // The card of a set shows the button only when there are files to upload.
-                button.parentElement.hidden = closed || !pending;
-            }
+            // The button is shown only when there are files to upload.
+            button.parentElement.hidden = closed || !pending;
         }
         const dropZone = this.element.querySelector(".drop-zone");
         if (dropZone && this.set?.closed) {

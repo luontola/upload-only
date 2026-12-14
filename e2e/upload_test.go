@@ -234,8 +234,8 @@ func TestUploadFiles(t *testing.T) {
 		navigate(t, s, app.URL+"/me")
 		c := card(1)
 
-		if !isDisabled(t, s, c+" .upload-button") {
-			t.Error("the Upload button is enabled before any files are added")
+		if isShown(t, s, c+" .upload-button") {
+			t.Error("the Start uploading button is shown before any files are added")
 		}
 		selectFiles(t, s, c, pathA, pathB)
 		selectFiles(t, s, c, pathC)
@@ -243,12 +243,12 @@ func TestUploadFiles(t *testing.T) {
 			t.Errorf("files: got %q", got)
 		}
 		if !isDisabled(t, s, c+" .upload-button") {
-			t.Error("the Upload button is enabled before the required fields are filled")
+			t.Error("the Start uploading button is enabled before the required fields are filled")
 		}
 		click(t, s, c+" .file:nth-child(3) .cancel") // Remove c.bin
 		typeText(t, s, c+" [name=name]", "John Doe")
 		if isDisabled(t, s, c+" .upload-button") {
-			t.Fatal("the Upload button is disabled after the files and the required fields")
+			t.Fatal("the Start uploading button is disabled after the files and the required fields")
 		}
 
 		click(t, s, c+" .upload-button")
@@ -480,7 +480,7 @@ func TestUploadAnotherSet(t *testing.T) {
 
 		click(t, s, "#add-set")
 
-		eventually(t, "card 2 is added", func() bool { return isShown(t, s, card(2)+" .upload-button") }, true)
+		eventually(t, "card 2 is added", func() bool { return isShown(t, s, card(2)+" .drop-zone") }, true)
 		if got := script[string](t, s, `return document.querySelector(arguments[0]).value`, card(2)+" [name=name]"); got != "John" {
 			t.Errorf("the new card must have the form values of the newest set: got %q", got)
 		}
