@@ -17,7 +17,7 @@ const MAX_RETRY_DELAY = 30_000;
 // A chunk upload that makes no progress for this long is stopped and tried again.
 const STALL_TIMEOUT = 120_000;
 const SPEED_WINDOW = 10_000;
-const RENDER_INTERVAL = 250;
+const RENDER_INTERVAL = 1000;
 // A card is refreshed from the server at most this often.
 const REFRESH_INTERVAL = 1000;
 
