@@ -9,10 +9,10 @@ because it contains later decisions.
 - [x] Phase 0: Development environment (devvm, Go/templ skeleton, vendored htmx + Simple.css,
       WebDriver client, e2e smoke test in Chrome, Firefox and Safari)
 - [x] Phase 1: Config, front page, upload pages, session
-- [x] Phase 2: Packaging (Dockerfile, GitHub Action) (image tested in the VM; the first CI run needs a push)
+- [x] Phase 2: Packaging (Dockerfile, GitHub Action)
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
-- [x] Phase 4b: Upload page redesign (one card for each upload set) (the Safari e2e tests need a run on the host)
+- [x] Phase 4b: Upload page redesign (one card for each upload set)
 - [ ] Phase 5: Daily notification email (Mailgun) — after the first production deployment (Phase 6 first)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
