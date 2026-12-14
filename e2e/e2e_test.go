@@ -266,8 +266,8 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			"New " +
 			"Student number [12345] " +
 			"GitHub username [] " +
-			"Drop files here, or select them: [files] " +
 			"Start uploading " +
+			"Drop files here, or select them: [files] " +
 			"Upload another set of files " +
 			footer)
 		if got != want {

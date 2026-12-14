@@ -146,8 +146,8 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 		"New " +
 		"Your name [John Doe] " +
 		"Comments (optional) [Hi] " +
-		"Drop files here, or select them: [files] " +
 		"Start uploading " +
+		"Drop files here, or select them: [files] " +
 		"Upload another set of files " +
 		footer)
 	if got != want {
@@ -237,8 +237,8 @@ func TestNewSetFragment(t *testing.T) {
 		"New " +
 		"Your name [Jane] " +
 		"Comments (optional) [] " +
-		"Drop files here, or select them: [files] " +
-		"Start uploading")
+		"Start uploading " +
+		"Drop files here, or select them: [files]")
 	if got != want {
 		t.Errorf("new set\ngot  %q\nwant %q", got, want)
 	}
@@ -257,8 +257,8 @@ func TestNewSetFragmentWithoutSets(t *testing.T) {
 		"New " +
 		"Your name [] " +
 		"Comments (optional) [] " +
-		"Drop files here, or select them: [files] " +
-		"Start uploading")
+		"Start uploading " +
+		"Drop files here, or select them: [files]")
 	if got != want {
 		t.Errorf("new set\ngot  %q\nwant %q", got, want)
 	}

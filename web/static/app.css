@@ -336,7 +336,8 @@ body {
 }
 
 .set-actions {
-    margin: 0;
+    margin: 0 0 0.75rem;
+    text-align: right;
 }
 
 .set-actions button {
@@ -352,8 +353,8 @@ body {
     white-space: nowrap;
 }
 
-#add-set {
-    width: 100%;
+#add-set-row {
+    text-align: center;
 }
 
 /* On narrow screens, the progress bar uses the full width. */

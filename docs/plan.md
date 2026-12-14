@@ -401,8 +401,10 @@ The page must look like the prototype, at desktop width and at phone width (400p
 - Many sets can be open at the same time, each in its own card. Files that are added to a card
   go to that card's set. The "New upload" button is removed.
 - Added files are shown right above the drop zone (newest last), with the status "Ready".
-  They never start at once: they wait until the user clicks "Start uploading". In the card of
-  a set, that button is under the drop zone, and is shown only when there are "Ready" files.
+  They never start at once: they wait until the user clicks "Start uploading". That button is
+  between the "Ready" files and the drop zone, at the right. In the card of a set, it is shown
+  only when there are "Ready" files. "Upload another set of files" is as wide as its text, and
+  centered.
   This is also true for files that are added while the set is being made, and for a file that
   is added again after a page reload (after "Start uploading", the server finds the earlier
   upload of the file, and the upload continues in the earlier file card).

@@ -107,6 +107,11 @@ templ setCard(set setView) {
 			<ul class="files pending" id={ "pending-" + set.UploadID } hx-morph-skip></ul>
 		</div>
 		if set.AcceptsFiles {
+			<p class="set-actions" id={ "actions-" + set.UploadID } hx-morph-skip hidden>
+				<button type="button" class="upload-button">Start uploading</button>
+			</p>
+		}
+		if set.AcceptsFiles {
 			<p class="drop-zone small">
 				<label>
 					Add more files to this set:
@@ -115,11 +120,6 @@ templ setCard(set setView) {
 			</p>
 		}
 		<p class="set-message" id={ "msg-" + set.UploadID } role="status" hx-morph-skip hidden></p>
-		if set.AcceptsFiles {
-			<p class="set-actions" id={ "actions-" + set.UploadID } hx-morph-skip hidden>
-				<button type="button" class="upload-button">Start uploading</button>
-			</p>
-		}
 	</article>
 }
 
@@ -228,6 +228,9 @@ templ newSetCard(n newSetView) {
 			<div class="file-grid">
 				<ul class="files pending" id={ "pending-new-" + strconv.Itoa(n.Number) }></ul>
 			</div>
+			<p class="set-actions">
+				<button type="submit" class="upload-button" disabled>Start uploading</button>
+			</p>
 			<p class="drop-zone">
 				<label>
 					Drop files here, or select them:
@@ -235,9 +238,6 @@ templ newSetCard(n newSetView) {
 				</label>
 			</p>
 			<p class="set-message" role="status" hidden></p>
-			<p class="set-actions">
-				<button type="submit" class="upload-button" disabled>Start uploading</button>
-			</p>
 		</form>
 	</article>
 }
