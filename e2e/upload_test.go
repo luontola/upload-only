@@ -286,7 +286,7 @@ func TestUploadFiles(t *testing.T) {
 		eventually(t, "copied text", func() string {
 			return strings.Join(script[[]string](t, s, `return window.copied`), "|")
 		}, "Upload ID: "+id)
-		if text, _ := find(t, s, c+" button.copy").Text(); text != "Copied" {
+		if text, _ := find(t, s, c+" button.copy").Text(); text != "Copied to clipboard" {
 			t.Errorf("copy button: got %q", text)
 		}
 	})

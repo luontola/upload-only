@@ -10,7 +10,7 @@ document.addEventListener("click", async event => {
     const label = button.dataset.label ??= button.textContent;
     try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        button.textContent = "Copied";
+        button.textContent = "Copied to clipboard";
     } catch {
         button.textContent = "Cannot copy";
     }
