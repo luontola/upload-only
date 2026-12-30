@@ -21,17 +21,6 @@ When `devcontainer.json` changes, devvm makes the VM again with `devvm update`. 
 home folder and the project folder, but loses everything else, such as the e2e browsers: run
 `./scripts/setup-vm.sh` again afterwards.
 
-### Known issue: devvm 0.1.0 removes jq
-
-If devvm says "Setting up devvm-upload-only-... failed" and its log shows
-`sync.sh: jq: command not found`, the base image build removed `jq` (its package cleanup
-autoremoves it). Install it in the VM through Lima, and then devvm works again:
-
-```sh
-devvm limactl list   # the VM's name, e.g. devvm-upload-only-308f451a5a1d7a
-devvm limactl shell --workdir / <vm-name> -- bash -c 'sudo apt-get update -qq && sudo apt-get install -y jq && sudo apt-mark manual jq'
-```
-
 ## Allow the browser download hosts
 
 New VMs use the `allowlist` network tier. On the host, allow the hosts that

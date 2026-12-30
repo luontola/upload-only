@@ -81,8 +81,7 @@ docker compose up -d
 ## Development
 
 The app is developed in a [devvm](https://github.com/devvmhq/devvm) VM, with Claude Code running inside the VM.
-For details, see [docs/devvm.md](docs/devvm.md). If devvm says "Setting up ... failed",
-see the known `jq` issue there.
+For details, see [docs/devvm.md](docs/devvm.md).
 
 ### Getting started
 

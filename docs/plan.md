@@ -649,8 +649,7 @@ Notes for later phases:
 
 ## Development environment notes
 
-- See `docs/devvm.md` and the README. Known devvm 0.1.0 issue: the base image loses `jq`;
-  the workaround is in `docs/devvm.md`.
+- See `docs/devvm.md` and the README.
 - The VM's network is an allowlist. If a download fails, the user must run
   `devvm network allow <host>` on the host (you cannot do it from inside the VM).
 - Port 8080 is forwarded to the host's `localhost:8080`.
