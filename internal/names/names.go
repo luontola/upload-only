@@ -109,10 +109,13 @@ func cut(s string, n int) string {
 // because the files may be copied to a case-insensitive file system.
 type Set struct {
 	keys map[string]bool
+	// next is the next number to try for each name given to Add, so that adding many files
+	// with the same name does not try all the used numbers again each time.
+	next map[string]int
 }
 
 func NewSet(names ...string) *Set {
-	s := &Set{keys: map[string]bool{}}
+	s := &Set{keys: map[string]bool{}, next: map[string]int{}}
 	for _, name := range names {
 		s.keys[key(name)] = true
 	}
@@ -133,10 +136,13 @@ func (s *Set) Has(name string) bool {
 func (s *Set) Add(name string) string {
 	result := name
 	base, ext := splitExt(name)
-	for n := 1; s.Has(result); n++ {
+	nameKey := key(name)
+	n := max(s.next[nameKey], 1)
+	for ; s.Has(result); n++ {
 		suffix := fmt.Sprintf(" (%d)", n)
 		result = cut(base, MaxBytes-len(suffix)-len(ext)) + suffix + ext
 	}
+	s.next[nameKey] = n
 	s.keys[key(result)] = true
 	return result
 }

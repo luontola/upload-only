@@ -3,6 +3,7 @@ package names
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFileName(t *testing.T) {
@@ -102,6 +103,29 @@ func TestSetAdd(t *testing.T) {
 	add("noext", "noext (1)")
 	add("ß.txt", "ß.txt")
 	add("SS.txt", "SS (1).txt") // full case folding: ß = ss
+}
+
+func TestSetAddManySameNames(t *testing.T) {
+	// Each Add must not try all the used numbers again: then 20 000 names would take a minute.
+	s := NewSet()
+	start := time.Now()
+	var got string
+	for range 20_000 {
+		got = s.Add("file")
+	}
+	if got != "file (19999)" {
+		t.Errorf("last: got %q", got)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("too slow: %v", elapsed)
+	}
+	// A number that was used by an explicit name is skipped.
+	s = NewSet("a (2).txt")
+	for _, want := range []string{"a.txt", "a (1).txt", "a (3).txt"} {
+		if got := s.Add("a.txt"); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
 }
 
 func TestSetAddLongName(t *testing.T) {
