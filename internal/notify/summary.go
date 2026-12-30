@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -10,6 +11,17 @@ import (
 	"github.com/luontola/upload-only/internal/bytesize"
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/store"
+)
+
+// The limits of the email. Without them, many sets or files could make an email that is
+// too large to send, and then no email is sent.
+const (
+	// maxFilesInEmail is the maximum number of files that the email shows for each set.
+	maxFilesInEmail = 100
+	// maxPartialInEmail is the maximum number of sets in the list of incomplete data.
+	maxPartialInEmail = 100
+	// maxEmailBytes is the size of the text after which the email shows no more sets.
+	maxEmailBytes = 1_000_000
 )
 
 // summaryData is the content of the notification email.
@@ -23,9 +35,16 @@ type summaryData struct {
 	UsageErr error
 	Free     int64
 	FreeErr  error
+	// The limits. Zero means the default (maxFilesInEmail etc.).
+	MaxFiles   int
+	MaxPartial int
+	MaxBytes   int
 }
 
 func (d *summaryData) format() (subject, text string) {
+	maxFiles := cmp.Or(d.MaxFiles, maxFilesInEmail)
+	maxPartial := cmp.Or(d.MaxPartial, maxPartialInEmail)
+	maxBytes := cmp.Or(d.MaxBytes, maxEmailBytes)
 	var inEmail int64
 	for _, u := range d.Usage.Sets {
 		if slices.ContainsFunc(d.Sets, func(s store.SetInfo) bool { return s.UploadID == u.UploadID }) {
@@ -66,20 +85,28 @@ func (d *summaryData) format() (subject, text string) {
 			line("Incomplete data: none")
 		} else {
 			line("Incomplete data, in the .partial folder of the set. The app does not delete it.")
-			for _, u := range partial {
+			for _, u := range partial[:min(len(partial), maxPartial)] {
 				line("- %s: %s", u.UploadID, bytesize.Format(u.PartialBytes))
+			}
+			if more := len(partial) - maxPartial; more > 0 {
+				line("- ...and %s", plural(more, "more upload set", "more upload sets"))
 			}
 		}
 	}
-	for _, s := range d.Sets {
+	for i, s := range d.Sets {
 		line("")
 		line("")
-		d.formatSet(&b, s)
+		if b.Len() >= maxBytes {
+			line("Not shown, because the email would be too large: %s. See the meta.json file in each upload set's folder.",
+				plural(len(d.Sets)-i, "upload set", "upload sets"))
+			break
+		}
+		d.formatSet(&b, s, maxFiles)
 	}
 	return subject, b.String()
 }
 
-func (d *summaryData) formatSet(b *strings.Builder, s store.SetInfo) {
+func (d *summaryData) formatSet(b *strings.Builder, s store.SetInfo, maxFiles int) {
 	line := func(format string, args ...any) { fmt.Fprintf(b, format+"\n", args...) }
 	line("Upload ID: %s", s.UploadID)
 	page, ok := d.Pages.Page(s.Page)
@@ -108,12 +135,15 @@ func (d *summaryData) formatSet(b *strings.Builder, s store.SetInfo) {
 		size += f.Size
 	}
 	line("Files: %d, %s", len(s.Files), bytesize.Format(size))
-	for _, f := range s.Files {
+	for _, f := range s.Files[:min(len(s.Files), maxFiles)] {
 		line("- %s", f.Name)
 		line("  %s", fileStatus(f))
 		if f.OriginalName != f.Name {
 			line("  Original name: %s", f.OriginalName)
 		}
+	}
+	if more := len(s.Files) - maxFiles; more > 0 {
+		line("- ...and %s. See the meta.json file in the upload set's folder.", plural(more, "more file", "more files"))
 	}
 }
 

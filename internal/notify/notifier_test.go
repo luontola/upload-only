@@ -327,3 +327,87 @@ Files: 1, 0 B
 		t.Errorf("text\ngot:\n%s\nwant:\n%s", msg.Text, want)
 	}
 }
+
+func TestEmailLimits(t *testing.T) {
+	set := func(id string, files int) store.SetInfo {
+		s := store.SetInfo{UploadID: id, Page: "me", CreatedAt: time.Date(2026, 12, 1, 6, 0, 0, 0, zone)}
+		for i := range files {
+			s.Files = append(s.Files, store.FileInfo{ID: i, Name: fmt.Sprintf("f%d", i), OriginalName: fmt.Sprintf("f%d", i), Status: store.StatusCancelled})
+		}
+		return s
+	}
+	pages, err := config.ParsePages([]byte(pagesJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := summaryData{
+		Sets:  []store.SetInfo{set("s1", 3), set("s2", 1), set("s3", 1), set("s4", 1)},
+		Pages: pages, Location: zone,
+		Usage: store.Usage{Sets: []store.SetUsage{
+			{UploadID: "s1", PartialBytes: 1}, {UploadID: "s2", PartialBytes: 1}, {UploadID: "s3", PartialBytes: 1}}},
+		MaxFiles: 2, MaxPartial: 1, MaxBytes: 500,
+	}
+
+	_, text := d.format()
+
+	want := `Upload sets in this email: 4. They are closed: they accept no more files.
+
+Free disk space: 0 B
+All upload sets on disk: 0 B
+The upload sets in this email: 0 B
+
+Incomplete data, in the .partial folder of the set. The app does not delete it.
+- s1: 1 B
+- ...and 2 more upload sets
+
+
+Upload ID: s1
+Page: Upload to Me (/me)
+Created: 2026-12-01 06:00:00
+Files: 3, 0 B
+- f0
+  0 B, cancelled
+- f1
+  0 B, cancelled
+- ...and 1 more file. See the meta.json file in the upload set's folder.
+
+
+Upload ID: s2
+Page: Upload to Me (/me)
+Created: 2026-12-01 06:00:00
+Files: 1, 0 B
+- f0
+  0 B, cancelled
+
+
+Not shown, because the email would be too large: 2 upload sets. See the meta.json file in each upload set's folder.
+`
+	if text != want {
+		t.Errorf("text\ngot:\n%s\nwant:\n%s", text, want)
+	}
+}
+
+func TestEmailWithTheLargestSetsIsSmall(t *testing.T) {
+	// The largest file and form values that the API accepts. Mailgun refuses messages over 25 MB.
+	long := strings.Repeat("x", 1024)
+	var files []store.FileInfo
+	for j := range store.DefaultMaxFiles {
+		files = append(files, store.FileInfo{ID: j, Name: long[:200], OriginalName: long})
+	}
+	var sets []store.SetInfo
+	for i := range 100 {
+		sets = append(sets, store.SetInfo{UploadID: fmt.Sprint(i), Page: "me",
+			Form: map[string]string{"name": long, "comments": long}, Files: files})
+	}
+	pages, err := config.ParsePages([]byte(pagesJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := summaryData{Sets: sets, Pages: pages, Location: zone}
+
+	_, text := d.format()
+
+	if len(text) > 2_000_000 {
+		t.Errorf("the email is %d bytes", len(text))
+	}
+}
