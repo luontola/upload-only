@@ -1,0 +1,45 @@
+name: Vulnerability scan
+
+# Checks the binary of the published image for known vulnerabilities in Go and in the Go modules.
+# A failed run means that the deployed image is vulnerable: run the "Docker image" workflow to
+# build it again with the newest Go, or update the module. GitHub sends an email about a failed
+# scheduled run to the user who last changed the cron line.
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  IMAGE: ghcr.io/luontola/upload-only:latest
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      - name: Copy the binary from the image
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull --platform linux/amd64 "$IMAGE"
+          docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$IMAGE"
+          docker create --name app "$IMAGE"
+          docker cp app:/upload-only ./upload-only
+          go version ./upload-only
+
+      - name: Scan
+        # The binary has no symbol table (-ldflags="-s -w"), so govulncheck checks the versions of Go
+        # and the modules, not whether the app calls the vulnerable code.
+        run: govulncheck -mode=binary ./upload-only

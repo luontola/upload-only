@@ -155,6 +155,10 @@ Do this early, so that each later change can be deployed.
    (see `docs/devvm.md`), so the user must run `devvm update`, which remakes the VM and loses
    non-home state such as the browsers: run `./scripts/setup-vm.sh` again afterwards.
 5. README: how to run the image (volume, env vars, `TZ`).
+6. (Added later.) `.github/workflows/vulncheck.yml`: every day, `govulncheck -mode=binary` on the
+   binary of the published `latest` image (Go and the modules). It fails when the deployed image
+   is vulnerable, and GitHub sends an email. The tests in `docker.yml` use `go-version: stable`,
+   the same newest Go as `golang:1-trixie`. Not covered: the vendored htmx and Simple.css.
 
 Done. Tested in the VM: the image is about 4 MB, amd64 and arm64 both build (amd64 cross-compiled
 without emulation), `TZ=Europe/Helsinki` works, and the README steps (`docker create`, `docker cp`
