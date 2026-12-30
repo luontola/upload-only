@@ -14,7 +14,7 @@ because it contains later decisions.
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [x] Phase 4b: Upload page redesign (one card for each upload set)
 - [x] Phase 5: Notification email (Mailgun)
-- [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
+- [x] Phase 6: Hardening and docs (reverse proxy notes, review)
 
 ## Working rules
 
@@ -297,6 +297,7 @@ Notes for later phases:
   keep their vowel signs. In folder names, spaces become `_`.
 - Every file in meta.json has an `id` (its index), which the plan's example did not show.
 - Errors are JSON: `{"error": "<code>", "message": "<text for the user>"}`. Codes: `invalid` (400),
+  `too many files` (400, more than `MAX_FILES_PER_SET`),
   `no session` (403), `not found` (404), `closed`, `offset` (with `"offset": N`), `busy` (409),
   `too large` (413), `no space` (507), `internal` (500), and `incomplete chunk` (400) when the
   request body was cut. The data before the cut is kept, so the client must ask the offset with GET.
@@ -558,7 +559,8 @@ Notes for later phases:
   full progress bar, and gets its green style and MD5 from the server after the refresh.
 - A card with 500 files that are not complete is about 480 kB of HTML (mostly the file cards and
   the `data-set` JSON), and it is fetched at most once a second. Decided: no change. The use case
-  is big files (few refreshes), and nginx has gzip.
+  is big files (few refreshes), and nginx has gzip. With `MAX_FILES_PER_SET` (1000, added in
+  Phase 6) a card can be about 1 MB. The decision is the same.
 - The "Ready" files of a card are in `<ul class="files pending">`, in a wrapper that upload.js
   owns (`id="pending-<uploadId>"`, `hx-morph-skip`). Each "Ready" file card has its own id, so that
   morph does not change it into the card of another file. After "Start uploading", the file card
@@ -655,7 +657,7 @@ Notes for later phases:
    files; a file name from the client can be at most 1024 bytes; the email shows at most 100 files
    of each set and stops after 1 MB of text (else Mailgun refuses it and no email is sent).
    Not fixed (low risk): a client can send 1 byte a minute and keep a connection open for a long
-   time; the nginx example has no `Strict-Transport-Security` header.
+   time. Decided: the nginx example has no `Strict-Transport-Security` header.
 4. **Done** (step 3). Run `/code-review` or a security review before the first production deploy.
 
 ## Development environment notes
