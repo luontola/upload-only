@@ -922,14 +922,14 @@ function percent(part, total, complete) {
     return Math.floor(part * 100 / total);
 }
 
-// formatBytes shows a size in SI units, e.g. "1.5 GB". web/upload_page.go has the same function.
+// formatBytes shows a size in SI units, e.g. "1.5 GB". internal/bytesize has the same function.
 export function formatBytes(n) {
     const [divisor, unit] = byteUnit(n);
     return `${formatIn(n, divisor)} ${unit}`;
 }
 
 // formatBytesOf shows a part of a size, both in the unit of the size, e.g. "2.5 / 4.0 GB".
-// web/upload_page.go has the same function.
+// internal/bytesize has the same function.
 export function formatBytesOf(part, size) {
     const [divisor, unit] = byteUnit(size);
     return `${formatIn(part, divisor)} / ${formatIn(size, divisor)} ${unit}`;

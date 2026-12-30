@@ -2,13 +2,13 @@ package web
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 
 	"github.com/a-h/templ"
 
+	"github.com/luontola/upload-only/internal/bytesize"
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/store"
 )
@@ -183,20 +183,20 @@ func newSetCardView(opts Options, page *config.Page, set store.SetInfo, number i
 		case f.Status == store.StatusComplete:
 			fv.Kind = fileComplete
 			fv.Offset = f.Size
-			fv.SizeText = formatBytes(f.Size)
+			fv.SizeText = bytesize.Format(f.Size)
 			sv.HasComplete = true
 		case f.Status == store.StatusCancelled:
 			fv.Kind = fileCancelled
 			fv.Status = "Cancelled"
-			fv.SizeText = formatBytes(f.Size)
+			fv.SizeText = bytesize.Format(f.Size)
 		case closed:
 			fv.Kind = fileIncomplete
 			fv.Status = textIncomplete
-			fv.SizeText = formatBytesOf(f.Offset, f.Size)
+			fv.SizeText = bytesize.FormatOf(f.Offset, f.Size)
 		default:
 			fv.Kind = fileLive
 			fv.Status = textAddAgain
-			fv.SizeText = formatBytesOf(f.Offset, f.Size)
+			fv.SizeText = bytesize.FormatOf(f.Offset, f.Size)
 		}
 		fv.Percent = percent(fv.Offset, f.Size)
 		sv.Files = append(sv.Files, fv)
@@ -218,10 +218,10 @@ func newSetCardView(opts Options, page *config.Page, set store.SetInfo, number i
 	if total.Count > 0 {
 		total.Percent = percent(total.Offset, total.Size)
 		if total.Complete {
-			total.SizeText = formatBytes(total.Size)
+			total.SizeText = bytesize.Format(total.Size)
 		} else {
 			total.Status = textIncomplete
-			total.SizeText = formatBytesOf(total.Offset, total.Size)
+			total.SizeText = bytesize.FormatOf(total.Offset, total.Size)
 		}
 		sv.Total = &total
 	}
@@ -297,43 +297,6 @@ func (opts Options) newSetFragment(w http.ResponseWriter, r *http.Request) {
 	}
 	sets := oldestFirst(opts.Store.Sets(SessionHash(SessionID(r.Context())), page.Path))
 	templ.Handler(newSetCard(*newNewSetView(page, sets, number))).ServeHTTP(w, r)
-}
-
-// formatBytes shows a size in SI units, e.g. "1.5 GB". upload.js has the same function.
-func formatBytes(n int64) string {
-	divisor, unit := byteUnit(n)
-	return formatIn(n, divisor) + " " + unit
-}
-
-// formatBytesOf shows a part of a size, both in the unit of the size, e.g. "2.5 / 4.0 GB".
-// upload.js has the same function.
-func formatBytesOf(part, size int64) string {
-	divisor, unit := byteUnit(size)
-	return formatIn(part, divisor) + " / " + formatIn(size, divisor) + " " + unit
-}
-
-// byteUnit returns the SI unit for showing n bytes, and the number of bytes in that unit.
-func byteUnit(n int64) (divisor float64, unit string) {
-	if n < 1000 {
-		return 1, "B"
-	}
-	f := float64(n)
-	divisor = 1
-	for _, unit := range []string{"kB", "MB", "GB", "TB"} {
-		f /= 1000
-		divisor *= 1000
-		if f < 999.95 || unit == "TB" {
-			return divisor, unit
-		}
-	}
-	panic("unreachable")
-}
-
-func formatIn(n int64, divisor float64) string {
-	if divisor == 1 {
-		return fmt.Sprintf("%d", n)
-	}
-	return fmt.Sprintf("%.1f", float64(n)/divisor)
 }
 
 // percent is rounded down, so that 100% means complete. upload.js has the same function.
