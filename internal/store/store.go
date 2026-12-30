@@ -22,6 +22,9 @@ import (
 const (
 	dirPerm  = 0o750
 	filePerm = 0o640
+	// maxOriginalNameBytes limits the file name from the client, which is saved in meta.json
+	// and shown in the email. Browsers give names of at most about 255 bytes.
+	maxOriginalNameBytes = 1024
 	// DefaultMaxFiles is the default of Options.MaxFiles.
 	DefaultMaxFiles = 1000
 	// activitySaveInterval limits how often a chunk upload writes lastActivityAt to meta.json.
@@ -208,6 +211,9 @@ func (s *Store) validateFiles(files []NewFile) (int64, error) {
 	for _, f := range files {
 		if f.Size < 0 || total+f.Size < total {
 			return 0, fmt.Errorf("%w: invalid file size %d", ErrInvalid, f.Size)
+		}
+		if len(f.Name) > maxOriginalNameBytes {
+			return 0, fmt.Errorf("%w: the file name is longer than %d bytes", ErrInvalid, maxOriginalNameBytes)
 		}
 		total += f.Size
 	}

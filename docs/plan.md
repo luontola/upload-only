@@ -647,10 +647,16 @@ Notes for later phases:
    `http.Server` timeouts: `ReadHeaderTimeout` (done), `IdleTimeout`; no global `ReadTimeout`
    because chunk uploads can be slow — use a per-request deadline for the PUT body instead
    (e.g. `http.ResponseController.SetReadDeadline`, extended as data arrives).
-3. Review: path traversal in every path parameter, Origin checks, cookie flags, CSP still
+3. **Done** (security review, 2026-12-30). Review: path traversal in every path parameter, Origin checks, cookie flags, CSP still
    `default-src 'self'` (no inline scripts or styles), no secrets in logs, file permissions
-   (folders 0750, files 0640).
-4. Run `/code-review` or a security review before the first production deploy.
+   (folders 0750, files 0640). All were OK. The review found ways for one anonymous request to
+   use much work, and fixed them: `names.Set.Add` was quadratic for same-named files (28 000 files
+   in one 1 MB request took about a minute of CPU); a set can have at most `MAX_FILES_PER_SET`
+   files; a file name from the client can be at most 1024 bytes; the email shows at most 100 files
+   of each set and stops after 1 MB of text (else Mailgun refuses it and no email is sent).
+   Not fixed (low risk): a client can send 1 byte a minute and keep a connection open for a long
+   time; the nginx example has no `Strict-Transport-Security` header.
+4. **Done** (step 3). Run `/code-review` or a security review before the first production deploy.
 
 ## Development environment notes
 

@@ -233,6 +233,7 @@ func TestCreateSetValidation(t *testing.T) {
 		"no files":      nil,
 		"negative size": {file("a", -1)},
 		"size overflow": {file("a", 1<<62), file("b", 1<<62)},
+		"long name":     {file(strings.Repeat("a", 1025), 1)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := e.store.CreateSet(CreateRequest{Files: files, Client: Client{SessionHash: sessionA}})
@@ -257,6 +258,14 @@ func TestCreateSetRefusesWhenDiskIsFull(t *testing.T) {
 	}
 
 	e.create("x", file("a", 10), file("b", 5)) // exactly at the limit
+}
+
+func TestCreateSetAcceptsLongOriginalName(t *testing.T) {
+	e := newEnv(t)
+	upload := e.create("x", file(strings.Repeat("a", 1024), 1))
+	if got := e.meta(upload.UploadID).Files[0].OriginalName; len(got) != 1024 {
+		t.Errorf("original name: got %d bytes", len(got))
+	}
 }
 
 func TestCreateSetRefusesTooManyFiles(t *testing.T) {
