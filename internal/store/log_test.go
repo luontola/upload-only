@@ -120,3 +120,26 @@ func TestInvalidSetIsNotLoggedAsCreated(t *testing.T) {
 	}
 	e.assertLog("ID")
 }
+
+func TestLogNotEnoughDiskSpace(t *testing.T) {
+	e := newEnv(t)
+	id := e.create("x", file("a.bin", 6)).UploadID
+	e.log.Reset()
+	req := CreateRequest{Page: "me", Files: []NewFile{file("b.bin", 2000)}}
+
+	e.free = 2500
+	for range 3 {
+		if _, err := e.store.CreateSet(req); !errors.Is(err, ErrNoSpace) {
+			t.Fatalf("got %v", err)
+		}
+	}
+	e.assertLog(id, `WARNING: upload refused, not enough disk space: 2.5 kB free, 2.0 kB needed, MIN_FREE_BYTES is 1.0 kB`)
+
+	e.now = e.now.Add(time.Minute)
+	e.free = 900
+	if _, err := e.store.WriteChunk(id, sessionA, 0, 0, strings.NewReader("0123")); !errors.Is(err, ErrNoSpace) {
+		t.Fatalf("got %v", err)
+	}
+	e.assertLog(id, `WARNING: upload refused, not enough disk space: 900 B free, MIN_FREE_BYTES is 1.0 kB`+
+		` (similar warnings not logged since the last one: 2)`)
+}

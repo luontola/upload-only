@@ -73,3 +73,13 @@ func (s *Store) logIncomplete(st *set, f *File) {
 	}
 	s.logFile(st, f, "incomplete, %s", bytesize.FormatOf(ps.Offset, f.Size))
 }
+
+// logNoSpace logs a refused upload. For a chunk, needed is 0.
+func (s *Store) logNoSpace(free, needed int64) {
+	neededText := ""
+	if needed > 0 {
+		neededText = fmt.Sprintf(" %s needed,", bytesize.Format(needed))
+	}
+	s.noSpaceLog.Printf("WARNING: upload refused, not enough disk space: %s free,%s MIN_FREE_BYTES is %s",
+		bytesize.Format(free), neededText, bytesize.Format(s.opts.MinFreeBytes))
+}

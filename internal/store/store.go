@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/luontola/upload-only/internal/names"
+	"github.com/luontola/upload-only/internal/ratelog"
 )
 
 const (
@@ -77,6 +78,8 @@ type Options struct {
 
 type Store struct {
 	opts Options
+	// noSpaceLog is for the uploads that are refused because the disk is almost full.
+	noSpaceLog *ratelog.Logger
 
 	mu        sync.Mutex
 	sets      map[string]*set   // by upload ID
@@ -139,9 +142,10 @@ func Open(opts Options) (*Store, error) {
 		opts.Logger = log.Default()
 	}
 	s := &Store{
-		opts:      opts,
-		sets:      map[string]*set{},
-		bySession: map[string][]*set{},
+		opts:       opts,
+		noSpaceLog: ratelog.New(opts.Logger, opts.Now),
+		sets:       map[string]*set{},
+		bySession:  map[string][]*set{},
 	}
 	if err := os.MkdirAll(opts.Dir, dirPerm); err != nil {
 		return nil, err
@@ -261,6 +265,7 @@ func (s *Store) checkFreeSpace(needed int64) error {
 		return fmt.Errorf("check free disk space: %w", err)
 	}
 	if free-needed < s.opts.MinFreeBytes {
+		s.logNoSpace(free, needed)
 		return ErrNoSpace
 	}
 	return nil
