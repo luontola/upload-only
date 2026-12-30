@@ -71,6 +71,8 @@ type Options struct {
 	Now func() time.Time
 	// FreeBytes returns the free disk space. The default is DiskFree.
 	FreeBytes func(dir string) (int64, error)
+	// Logger is for the upload events. The default is log.Default().
+	Logger *log.Logger
 }
 
 type Store struct {
@@ -90,6 +92,9 @@ type set struct {
 	savedActivityAt time.Time
 	// busy has the IDs of the files that have a chunk upload in progress.
 	busy map[int]bool
+	// startedAt has the times when the uploads of the files started, for the log. It is not saved.
+	// StartedAt in meta.json is different: it includes the wait in the browser's queue.
+	startedAt map[int]time.Time
 }
 
 // validate finds the options that a caller forgot to set, or set to an invalid value.
@@ -130,6 +135,9 @@ func Open(opts Options) (*Store, error) {
 	if opts.FreeBytes == nil {
 		opts.FreeBytes = DiskFree
 	}
+	if opts.Logger == nil {
+		opts.Logger = log.Default()
+	}
 	s := &Store{
 		opts:      opts,
 		sets:      map[string]*set{},
@@ -153,10 +161,11 @@ func Open(opts Options) (*Store, error) {
 			continue // not an upload set
 		}
 		if err != nil {
-			log.Printf("Skipping the upload set %s: %v", dir, err)
+			opts.Logger.Printf("Skipping the upload set %s: %v", dir, err)
 			continue
 		}
-		loaded = append(loaded, &set{dir: dir, meta: *m, savedActivityAt: m.LastActivityAt, busy: map[int]bool{}})
+		loaded = append(loaded, &set{dir: dir, meta: *m, savedActivityAt: m.LastActivityAt,
+			busy: map[int]bool{}, startedAt: map[int]time.Time{}})
 	}
 	slices.SortFunc(loaded, func(a, b *set) int { return a.meta.CreatedAt.Compare(b.meta.CreatedAt) })
 	for _, st := range loaded {
@@ -285,12 +294,15 @@ func (s *Store) CreateSet(req CreateRequest) (*Upload, error) {
 		},
 		savedActivityAt: now,
 		busy:            map[int]bool{},
+		startedAt:       map[int]time.Time{},
 	}
 	upload, err := s.addFiles(st, req.Files, now)
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
+	s.logCreated(st, total)
+	s.logEmptyFiles(st, upload)
 	s.add(st)
 	return upload, nil
 }
@@ -350,7 +362,12 @@ func (s *Store) AddFiles(uploadID, sessionHash string, form map[string]string, f
 	if s.state(st) == StateClosed || !maps.Equal(st.meta.Form, form) {
 		return nil, ErrClosed
 	}
-	return s.addFiles(st, files, s.now())
+	upload, err := s.addFiles(st, files, s.now())
+	if err != nil {
+		return nil, err
+	}
+	s.logEmptyFiles(st, upload)
+	return upload, nil
 }
 
 // addFiles adds the files to the set and saves meta.json. The caller must hold st.mu,
@@ -439,6 +456,7 @@ func (s *Store) CloseIdleSets() error {
 			for i := range st.meta.Files {
 				if st.meta.Files[i].Status == StatusUploading {
 					st.meta.Files[i].Status = StatusIncomplete
+					s.logIncomplete(st, &st.meta.Files[i])
 					changed = true
 				}
 			}
@@ -500,6 +518,7 @@ func (s *Store) CancelFile(uploadID, sessionHash string, fileID int) error {
 		return err
 	}
 	st.savedActivityAt = st.meta.LastActivityAt
+	s.logCancelled(st, f)
 	return nil
 }
 

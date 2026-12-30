@@ -149,6 +149,9 @@ func (s *Store) WriteChunk(uploadID, sessionHash string, fileID int, offset int6
 		return nil, err
 	}
 
+	if offset == 0 {
+		s.logStarted(st, &f)
+	}
 	newOffset, md5State, readErr, err := appendChunk(st.dir, f, ps, body)
 	if err != nil {
 		return nil, err
@@ -313,5 +316,6 @@ func (s *Store) completeFile(st *set, f File, md5sum string, now time.Time) erro
 		return err
 	}
 	st.savedActivityAt = now
+	s.logCompleted(st, mf)
 	return nil
 }

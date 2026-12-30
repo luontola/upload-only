@@ -1,10 +1,12 @@
 package store
 
 import (
+	"bytes"
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,6 +27,7 @@ type env struct {
 	dir   string
 	now   time.Time
 	free  int64
+	log   bytes.Buffer
 	store *Store
 }
 
@@ -52,6 +55,7 @@ func (e *env) restart() {
 		MaxFiles:             maxFiles,
 		Now:                  func() time.Time { return e.now },
 		FreeBytes:            func(string) (int64, error) { return e.free, nil },
+		Logger:               log.New(&e.log, "", 0),
 	})
 	if err != nil {
 		e.t.Fatal(err)
