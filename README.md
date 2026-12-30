@@ -35,6 +35,12 @@ Environment variables (with the defaults of the Docker image):
 | `SET_OPEN_DURATION` | `1h` | How long an upload set accepts more files after its last activity |
 | `INCOMPLETE_SET_TIMEOUT` | `6h` | An upload set with incomplete files closes after this much inactivity |
 | `TRUSTED_PROXIES` | (empty) | Comma-separated CIDRs or IP addresses of the reverse proxies, e.g. `172.17.0.1,10.0.0.0/8,fd00::/8`. The app reads `X-Forwarded-For` and `X-Forwarded-Proto` only from these. |
+| `MAILGUN_API_BASE` | `https://api.eu.mailgun.net` | Mailgun API address. Use `https://api.mailgun.net` for a domain in the US region. |
+| `MAILGUN_DOMAIN` | (empty) | Mailgun sending domain, e.g. `mg.example.com`. Set this, `MAILGUN_API_KEY`, `NOTIFY_FROM` and `NOTIFY_TO`, or none of them: then the app sends no email. |
+| `MAILGUN_API_KEY` | (empty) | Mailgun API key |
+| `NOTIFY_FROM` | (empty) | Sender of the daily email, e.g. `Upload Only <uploads@mg.example.com>` |
+| `NOTIFY_TO` | (empty) | Recipient of the daily email. Separate many addresses with commas. |
+| `NOTIFY_TIME` | `08:00` | Time of the daily email, in the `TZ` time zone |
 | `TZ` | UTC | Time zone for the upload IDs and the daily email, e.g. `Europe/Helsinki` |
 
 The app does not use HTTPS itself. Put it behind a reverse proxy that handles HTTPS,
