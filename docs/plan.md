@@ -13,7 +13,7 @@ because it contains later decisions.
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [x] Phase 4b: Upload page redesign (one card for each upload set)
-- [x] Phase 5: Daily notification email (Mailgun) (tested with a fake Mailgun; a test with the real Mailgun is still needed)
+- [x] Phase 5: Notification email (Mailgun) (tested with a fake Mailgun; a test with the real Mailgun is still needed)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
 ## Working rules
@@ -70,7 +70,7 @@ These were decided with the user. Do not change them without asking.
 | `MAILGUN_API_BASE` | `https://api.eu.mailgun.net` | `https://api.mailgun.net` for the US region |
 | `MAILGUN_DOMAIN`, `MAILGUN_API_KEY` | (empty) | If empty, notifications are disabled (log a warning at startup). Set these and `NOTIFY_FROM`, `NOTIFY_TO` all, or none. |
 | `NOTIFY_FROM`, `NOTIFY_TO` | (empty) | Email addresses |
-| `NOTIFY_TIME` | `08:00` | Daily summary time, server time zone |
+| `NOTIFY_MIN_INTERVAL` | `12h` | The shortest time from one email to the next (changed from `NOTIFY_TIME`, see Phase 5) |
 | `TZ` | (system) | Time zone |
 
 Read all config in one place (`internal/config` or `main.go`) and pass it down. No globals.
@@ -300,7 +300,7 @@ Notes for later phases:
 - `POST .../files` compares the form exactly, so the client must send all fields (as at create).
 - When a set closes with incomplete files (`CloseIdleSets`, every minute and at startup), their
   status becomes `incomplete`, but the partial data stays in `.partial/`. The app never deletes
-  it; the daily email lists it (Phase 5).
+  it; the notification email lists it (Phase 5).
 - The free-space check is not atomic with the writes: parallel uploads can go a little below
   `MIN_FREE_BYTES`. Each chunk is checked again, so it stops soon.
 
@@ -574,17 +574,21 @@ Notes for later phases:
 - Many sets: no change now. Later, closed sets could be collapsed.
 
 
-## Phase 5: Daily notification email
+## Phase 5: Notification email
+
+**Changed after the first version:** the email is not sent at a time of day (`NOTIFY_TIME`), but
+when the uploads have stopped and at least `NOTIFY_MIN_INTERVAL` (default 12 h) has gone since the
+last email. The spec says "one summary mail per day"; the user chose 12 h. With a time of day,
+the email came the next morning; now the first email after a quiet time comes soon.
 
 1. Only **closed** sets go into the email (see "Set lifecycle" in Phase 3). A set that is
    `uploading` or `open` is **active**.
 2. Scheduler goroutine, checks every minute (inject the clock for tests):
    send when all of these are true:
-   - the time is at or after `NOTIFY_TIME` today (server time zone),
-   - no summary was sent today (`.upload-only/state.json` → `lastSummaryDate`),
+   - the last email was `NOTIFY_MIN_INTERVAL` ago or more (`.upload-only/state.json` → `lastSentAt`),
    - there is at least one closed set without `notification.sentAt`,
    - **no set is active** (the spec says: wait until all uploads have completed).
-   If the server was down at `NOTIFY_TIME`, it sends at the next check after startup.
+   It also checks at startup.
 3. Email content (plain text is enough; HTML optional). Near the top, before the details:
    - free disk space on `DATA_DIR` (`store.DiskFree`),
    - the total size of all upload sets on disk,
@@ -597,9 +601,9 @@ Notes for later phases:
 4. Mailgun: `POST {MAILGUN_API_BASE}/v3/{domain}/messages`, basic auth `api:{key}`, form fields
    `from`, `to`, `subject`, `text`. Plain `net/http`, timeout 30 s.
 5. Only after a 2xx response: set `notification.sentAt` in each meta.json and
-   `lastSummaryDate` in state.json. On failure: log, and try again at the next check
+   `lastSentAt` in state.json. On failure: log, and try again at the next check
    (back off, e.g. at most once per 15 min).
-6. Tests with a fake Mailgun (`httptest.Server`) and a fake clock: sends once a day, waits for
+6. Tests with a fake Mailgun (`httptest.Server`) and a fake clock: waits for the interval, waits for
    active (uploading or open) sets, failed send is retried, sent sets are not repeated.
 
 ### Done
@@ -614,9 +618,9 @@ Notes for later phases:
   sets of earlier emails, until the owner deletes it.
 - A set whose folder the owner deleted is not in the email, and it does not count as active.
   (The store still has it in memory until a restart.)
-- After a send, the sent time is saved in each meta.json, and the date in state.json. If saving
-  fails, the error is logged, and the date is kept in memory, so the email is not sent again on
-  the same day. Sets that were not marked can be in the next day's email again.
+- After a send, the sent time is saved in each meta.json and in state.json. If saving fails, the
+  error is logged, and the time is kept in memory, so the email is not sent again before the
+  interval. Sets that were not marked can be in the next email again.
 - The first email after the deployment of Phase 5 has all the closed sets on disk, because none of
   them has `notification.sentAt`.
 

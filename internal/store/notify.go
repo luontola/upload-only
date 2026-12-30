@@ -13,9 +13,9 @@ import (
 	"time"
 )
 
-// The data for the daily notification email (Phase 5 in docs/plan.md).
+// The data for the notification email (Phase 5 in docs/plan.md).
 
-// Unnotified returns the closed sets that were not in a daily email, oldest first, and tells
+// Unnotified returns the closed sets that were not in a notification email, oldest first, and tells
 // whether some set is active (uploading or open). It skips the sets whose folder was deleted.
 func (s *Store) Unnotified() (sets []SetInfo, active bool) {
 	for _, st := range s.allSets() {
@@ -33,7 +33,7 @@ func (s *Store) Unnotified() (sets []SetInfo, active bool) {
 	return sets, active
 }
 
-// MarkNotified saves in meta.json that the sets were in the daily email sent at the time at.
+// MarkNotified saves in meta.json that the sets were in the notification email sent at the time at.
 // It skips the sets that do not exist, or whose folder was deleted.
 func (s *Store) MarkNotified(uploadIDs []string, at time.Time) error {
 	s.mu.Lock()
@@ -152,8 +152,8 @@ const (
 
 // AppState is the app's own state, in .upload-only/state.json in the data folder.
 type AppState struct {
-	// LastSummaryDate is the date (yyyy-mm-dd, server time zone) of the last daily email.
-	LastSummaryDate string `json:"lastSummaryDate,omitempty"`
+	// LastSentAt is the time of the last notification email.
+	LastSentAt time.Time `json:"lastSentAt,omitzero"`
 }
 
 // ReadAppState reads the app state. If there is none yet, the result is empty.

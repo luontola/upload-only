@@ -70,17 +70,17 @@ func main() {
 				Domain:  cfg.MailgunDomain,
 				APIKey:  cfg.MailgunAPIKey,
 			},
-			From: cfg.NotifyFrom,
-			To:   cfg.NotifyTo,
-			Time: cfg.NotifyTime,
+			From:        cfg.NotifyFrom,
+			To:          cfg.NotifyTo,
+			MinInterval: cfg.NotifyMinInterval,
 		})
 		if err != nil {
-			log.Fatalf("daily email: %v", err)
+			log.Fatalf("email: %v", err)
 		}
 		go notifier.Run(ctx)
-		log.Printf("Daily email: at or after %s, to %s", cfg.NotifyTime, cfg.NotifyTo)
+		log.Printf("Email: to %s, at most once in %s", cfg.NotifyTo, cfg.NotifyMinInterval)
 	} else {
-		log.Printf("WARNING: the daily email is off, because MAILGUN_DOMAIN is not set")
+		log.Printf("WARNING: the notification email is off, because MAILGUN_DOMAIN is not set")
 	}
 
 	log.Printf("Listening on %s", cfg.ListenAddr)

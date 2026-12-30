@@ -12,7 +12,7 @@ import (
 	"github.com/luontola/upload-only/internal/store"
 )
 
-// summaryData is the content of the daily email.
+// summaryData is the content of the notification email.
 type summaryData struct {
 	Sets     []store.SetInfo
 	Pages    *config.Pages

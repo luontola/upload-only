@@ -71,13 +71,13 @@ func (e *env) restart() {
 		e.t.Fatal(err)
 	}
 	n, err := New(Options{
-		Store:  st,
-		Pages:  pages,
-		Sender: e.sender,
-		From:   "Upload Only <uploads@mg.example.com>",
-		To:     "owner@example.com",
-		Time:   config.TimeOfDay{Hour: 8},
-		Now:    func() time.Time { return e.now },
+		Store:       st,
+		Pages:       pages,
+		Sender:      e.sender,
+		From:        "Upload Only <uploads@mg.example.com>",
+		To:          "owner@example.com",
+		MinInterval: 12 * time.Hour,
+		Now:         func() time.Time { return e.now },
 	})
 	if err != nil {
 		e.t.Fatal(err)
@@ -137,35 +137,42 @@ func (e *env) check() []string {
 	return ids
 }
 
-func TestSendsOnceADayAtTheTime(t *testing.T) {
+func TestSendsWhenTheUploadsHaveStopped(t *testing.T) {
 	e := newEnv(t)
-	first := e.createSet("me", "First")
+	first := e.createSet("me", "First") // closes at 07:00
 
-	e.at("07:59")
+	e.at("06:59")
 	if got := e.check(); got != nil {
-		t.Errorf("before 08:00: got an email with %v", got)
+		t.Errorf("while the set is open: got an email with %v", got)
+	}
+	e.at("07:00")
+	if got := e.check(); !slices.Equal(got, []string{first}) {
+		t.Errorf("when the set is closed: got %v, want %v", got, []string{first})
 	}
 	e.at("08:00")
-	if got := e.check(); !slices.Equal(got, []string{first}) {
-		t.Errorf("at 08:00: got %v, want %v", got, []string{first})
-	}
-	e.at("10:00")
-	second := e.createSet("me", "Second")
-	e.at("23:59")
 	if got := e.check(); got != nil {
-		t.Errorf("again on the same day: got an email with %v", got)
+		t.Errorf("no new sets: got an email with %v", got)
 	}
+}
 
-	e.nextDay()
+func TestWaitsForTheMinInterval(t *testing.T) {
+	e := newEnv(t)
+	first := e.createSet("me", "First")
 	e.at("07:00")
-	if got := e.check(); got != nil {
-		t.Errorf("next day before 08:00: got an email with %v", got)
+	if got := e.check(); !slices.Equal(got, []string{first}) {
+		t.Fatalf("got %v, want %v", got, []string{first})
 	}
-	e.at("09:30")
-	if got := e.check(); !slices.Equal(got, []string{second}) {
-		t.Errorf("next day: got %v, want only %v", got, []string{second})
-	}
+	e.at("08:00")
+	second := e.createSet("me", "Second") // closes at 09:00
 
+	e.at("18:59")
+	if got := e.check(); got != nil {
+		t.Errorf("before 12 hours: got an email with %v", got)
+	}
+	e.at("19:00")
+	if got := e.check(); !slices.Equal(got, []string{second}) {
+		t.Errorf("after 12 hours: got %v, want only %v", got, []string{second})
+	}
 	e.nextDay()
 	e.at("08:00")
 	if got := e.check(); got != nil {
@@ -175,15 +182,15 @@ func TestSendsOnceADayAtTheTime(t *testing.T) {
 
 func TestWaitsUntilNoSetIsActive(t *testing.T) {
 	e := newEnv(t)
-	closed := e.createSet("me", "Closed")
-	e.at("07:30")
-	open := e.createSet("me", "Open") // closes at 08:30
+	closed := e.createSet("me", "Closed") // closes at 07:00
+	e.at("06:30")
+	open := e.createSet("me", "Open") // closes at 07:30
 
-	e.at("08:00")
+	e.at("07:00")
 	if got := e.check(); got != nil {
 		t.Errorf("while a set is open: got an email with %v", got)
 	}
-	e.at("08:30")
+	e.at("07:30")
 	if got := e.check(); !slices.Equal(got, []string{closed, open}) {
 		t.Errorf("got %v, want %v", got, []string{closed, open})
 	}
@@ -194,16 +201,16 @@ func TestRetriesAFailedSend(t *testing.T) {
 	id := e.createSet("me", "First")
 	e.sender.err = errors.New("network error")
 
-	e.at("08:00")
+	e.at("07:00")
 	if sent, err := e.notifier.Check(context.Background()); sent || err == nil || !strings.Contains(err.Error(), "network error") {
 		t.Errorf("got sent %v, error %v; want the send error", sent, err)
 	}
 	e.sender.err = nil
-	e.at("08:14")
+	e.at("07:14")
 	if got := e.check(); got != nil || e.sender.tries != 1 {
 		t.Errorf("before 15 minutes: got %v after %d tries", got, e.sender.tries)
 	}
-	e.at("08:15")
+	e.at("07:15")
 	if got := e.check(); !slices.Equal(got, []string{id}) {
 		t.Errorf("after 15 minutes: got %v, want %v", got, []string{id})
 	}
@@ -212,23 +219,22 @@ func TestRetriesAFailedSend(t *testing.T) {
 func TestRestartRemembersTheLastEmail(t *testing.T) {
 	e := newEnv(t)
 	first := e.createSet("me", "First")
-	e.at("08:00")
+	e.at("07:00")
 	if got := e.check(); !slices.Equal(got, []string{first}) {
 		t.Fatalf("got %v, want %v", got, []string{first})
 	}
-	e.at("09:00")
+	e.at("08:00")
 	e.createSet("me", "Second")
 	e.at("12:00")
 
 	e.restart()
 
 	if got := e.check(); got != nil {
-		t.Errorf("after a restart on the same day: got an email with %v", got)
+		t.Errorf("after a restart, before 12 hours: got an email with %v", got)
 	}
-	e.nextDay()
-	e.at("08:00")
+	e.at("19:00")
 	if got := e.check(); len(got) != 1 || got[0] == first {
-		t.Errorf("next day: got %v, want only the second set", got)
+		t.Errorf("after 12 hours: got %v, want only the second set", got)
 	}
 }
 

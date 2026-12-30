@@ -94,7 +94,7 @@ func TestDiskUsage(t *testing.T) {
 	partial := e.create("partial", file("b.bin", 8), file("c.bin", 8)).UploadID
 	e.put(partial, 0, 0, "0123")
 	e.put(partial, 1, 0, "01234567")
-	if err := e.store.WriteAppState(AppState{LastSummaryDate: "2026-12-01"}); err != nil {
+	if err := e.store.WriteAppState(AppState{LastSentAt: e.now}); err != nil {
 		t.Fatal(err)
 	}
 	metaSize := func(id string) int64 {
@@ -133,15 +133,16 @@ func TestAppState(t *testing.T) {
 		t.Fatalf("at first: got %+v, %v; want empty", state, err)
 	}
 
-	if err := e.store.WriteAppState(AppState{LastSummaryDate: "2026-12-01"}); err != nil {
+	sentAt := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	if err := e.store.WriteAppState(AppState{LastSentAt: sentAt}); err != nil {
 		t.Fatal(err)
 	}
 	e.restart()
 
-	if state, err := e.store.ReadAppState(); err != nil || state.LastSummaryDate != "2026-12-01" {
+	if state, err := e.store.ReadAppState(); err != nil || !state.LastSentAt.Equal(sentAt) {
 		t.Errorf("got %+v, %v", state, err)
 	}
-	if got := e.readFile(".upload-only", "state.json"); got != "{\n  \"lastSummaryDate\": \"2026-12-01\"\n}\n" {
+	if got := e.readFile(".upload-only", "state.json"); got != "{\n  \"lastSentAt\": \"2026-12-01T08:00:00Z\"\n}\n" {
 		t.Errorf("state.json: got %q", got)
 	}
 }

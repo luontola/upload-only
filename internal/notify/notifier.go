@@ -1,4 +1,4 @@
-// Package notify sends the daily notification email about the upload sets (Phase 5 in docs/plan.md).
+// Package notify sends the notification email about the upload sets (Phase 5 in docs/plan.md).
 package notify
 
 import (
@@ -23,8 +23,8 @@ type Options struct {
 	Sender Sender
 	From   string
 	To     string
-	// Time is the time of day of the email, in the time zone of Now.
-	Time config.TimeOfDay
+	// MinInterval is the shortest time from one email to the next.
+	MinInterval time.Duration
 	// Now is the clock. The default is time.Now.
 	Now func() time.Time
 }
@@ -36,12 +36,13 @@ const (
 	retryDelay = 15 * time.Minute
 )
 
-// Notifier sends one email each day at or after the time of day, if there are closed sets
-// that were not in an email, and no set is active. The email waits until all uploads end.
+// Notifier sends an email when there are closed sets that were not in an email, no set is
+// active, and the last email was at least MinInterval ago. So the email waits until the
+// uploads end, and the first email after a quiet time comes soon.
 type Notifier struct {
 	opts Options
-	// lastDate is the date of the last email (yyyy-mm-dd).
-	lastDate string
+	// lastSentAt is the time of the last email, or zero.
+	lastSentAt time.Time
 	// retryAt is the time when a failed send can be tried again.
 	retryAt time.Time
 }
@@ -54,7 +55,7 @@ func New(opts Options) (*Notifier, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the app state: %w", err)
 	}
-	return &Notifier{opts: opts, lastDate: state.LastSummaryDate}, nil
+	return &Notifier{opts: opts, lastSentAt: state.LastSentAt}, nil
 }
 
 // Run checks at once, and then every minute, until ctx is done.
@@ -63,7 +64,7 @@ func (n *Notifier) Run(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if _, err := n.Check(ctx); err != nil {
-			log.Printf("Daily email: %v", err)
+			log.Printf("Email: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -77,8 +78,7 @@ func (n *Notifier) Run(ctx context.Context) {
 // the error can tell that saving the state failed: then some sets can be in the next email again.
 func (n *Notifier) Check(ctx context.Context) (sent bool, err error) {
 	now := n.opts.Now()
-	today := now.Format(time.DateOnly)
-	if n.lastDate >= today || now.Before(n.opts.Time.On(now)) || now.Before(n.retryAt) {
+	if now.Before(n.lastSentAt.Add(n.opts.MinInterval)) || now.Before(n.retryAt) {
 		return false, nil
 	}
 	sets, active := n.opts.Store.Unnotified()
@@ -91,9 +91,9 @@ func (n *Notifier) Check(ctx context.Context) (sent bool, err error) {
 		n.retryAt = now.Add(retryDelay)
 		return false, fmt.Errorf("send failed, trying again after %s: %w", n.retryAt.Format("15:04"), err)
 	}
-	log.Printf("Daily email: sent, with %s", plural(len(sets), "upload set", "upload sets"))
+	log.Printf("Email: sent, with %s", plural(len(sets), "upload set", "upload sets"))
 
-	n.lastDate = today
+	n.lastSentAt = now
 	ids := make([]string, len(sets))
 	for i, s := range sets {
 		ids[i] = s.UploadID
@@ -102,7 +102,7 @@ func (n *Notifier) Check(ctx context.Context) (sent bool, err error) {
 	if err := n.opts.Store.MarkNotified(ids, now); err != nil {
 		errs = append(errs, fmt.Errorf("save the sent time in meta.json: %w", err))
 	}
-	if err := n.opts.Store.WriteAppState(store.AppState{LastSummaryDate: today}); err != nil {
+	if err := n.opts.Store.WriteAppState(store.AppState{LastSentAt: now}); err != nil {
 		errs = append(errs, fmt.Errorf("save the app state: %w", err))
 	}
 	return true, errors.Join(errs...)

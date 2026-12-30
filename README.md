@@ -38,10 +38,10 @@ Environment variables (with the defaults of the Docker image):
 | `MAILGUN_API_BASE` | `https://api.eu.mailgun.net` | Mailgun API address. Use `https://api.mailgun.net` for a domain in the US region. |
 | `MAILGUN_DOMAIN` | (empty) | Mailgun sending domain, e.g. `mg.example.com`. Set this, `MAILGUN_API_KEY`, `NOTIFY_FROM` and `NOTIFY_TO`, or none of them: then the app sends no email. |
 | `MAILGUN_API_KEY` | (empty) | Mailgun API key |
-| `NOTIFY_FROM` | (empty) | Sender of the daily email, e.g. `Upload Only <uploads@mg.example.com>` |
-| `NOTIFY_TO` | (empty) | Recipient of the daily email. Separate many addresses with commas. |
-| `NOTIFY_TIME` | `08:00` | Time of the daily email, in the `TZ` time zone |
-| `TZ` | UTC | Time zone for the upload IDs and the daily email, e.g. `Europe/Helsinki` |
+| `NOTIFY_FROM` | (empty) | Sender of the notification email, e.g. `Upload Only <uploads@mg.example.com>` |
+| `NOTIFY_TO` | (empty) | Recipient of the notification email. Separate many addresses with commas. |
+| `NOTIFY_MIN_INTERVAL` | `12h` | The shortest time from one email to the next. The app sends an email when the uploads have stopped and the upload sets are closed. |
+| `TZ` | UTC | Time zone for the upload IDs and the notification email, e.g. `Europe/Helsinki` |
 
 The app does not use HTTPS itself. Put it behind a reverse proxy that handles HTTPS,
 and set `TRUSTED_PROXIES` to the proxy's address. For example, if nginx runs on the Docker host and

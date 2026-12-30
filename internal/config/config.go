@@ -27,16 +27,17 @@ type Config struct {
 	// IncompleteSetTimeout is how long a set with incomplete files stays open after its last activity.
 	IncompleteSetTimeout time.Duration
 
-	// The daily notification email. It is sent only if NotifyEnabled.
+	// The notification email. It is sent only if NotifyEnabled.
 	MailgunAPIBase string
 	MailgunDomain  string
 	MailgunAPIKey  Secret
 	NotifyFrom     string
 	NotifyTo       string
-	NotifyTime     TimeOfDay
+	// NotifyMinInterval is the shortest time from one email to the next.
+	NotifyMinInterval time.Duration
 }
 
-// NotifyEnabled tells whether the daily notification email is configured.
+// NotifyEnabled tells whether the notification email is configured.
 func (c *Config) NotifyEnabled() bool {
 	return c.MailgunDomain != ""
 }
@@ -49,21 +50,6 @@ func (s Secret) String() string {
 		return ""
 	}
 	return "(secret)"
-}
-
-// TimeOfDay is a time on the clock, e.g. 08:00.
-type TimeOfDay struct {
-	Hour, Minute int
-}
-
-func (t TimeOfDay) String() string {
-	return fmt.Sprintf("%02d:%02d", t.Hour, t.Minute)
-}
-
-// On returns the time of day on the date of day, in the time zone of day.
-func (t TimeOfDay) On(day time.Time) time.Time {
-	y, m, d := day.Date()
-	return time.Date(y, m, d, t.Hour, t.Minute, 0, 0, day.Location())
 }
 
 // FromEnv reads the configuration with getenv (normally os.Getenv).
@@ -83,7 +69,7 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 		MailgunAPIKey:        Secret(getenv("MAILGUN_API_KEY")),
 		NotifyFrom:           getenv("NOTIFY_FROM"),
 		NotifyTo:             getenv("NOTIFY_TO"),
-		NotifyTime:           p.timeOfDay("NOTIFY_TIME", TimeOfDay{Hour: 8}),
+		NotifyMinInterval:    p.duration("NOTIFY_MIN_INTERVAL", 12*time.Hour),
 	}
 	p.allOrNone(map[string]string{
 		"MAILGUN_DOMAIN":  cfg.MailgunDomain,
@@ -126,19 +112,6 @@ func (p *parser) duration(key string, def time.Duration) time.Duration {
 		return def
 	}
 	return v
-}
-
-func (p *parser) timeOfDay(key string, def TimeOfDay) TimeOfDay {
-	s := p.getenv(key)
-	if s == "" {
-		return def
-	}
-	v, err := time.Parse("15:04", s)
-	if err != nil {
-		p.errs = append(p.errs, fmt.Errorf("%s: %q is not a time of day, e.g. 08:00", key, s))
-		return def
-	}
-	return TimeOfDay{Hour: v.Hour(), Minute: v.Minute()}
 }
 
 // allOrNone checks that the variables are all set, or all empty.
