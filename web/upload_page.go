@@ -17,7 +17,7 @@ import (
 // the sets. upload.js renders only what the server cannot know (the state of the uploads in
 // this browser tab) and the values that change many times a second (progress, speed).
 // Those elements have the hx-morph-skip attribute, so that a refresh of the card with
-// htmx (outerMorph) does not reset them. See "Phase 4b" in docs/plan.md.
+// htmx (outerMorph) does not reset them.
 
 // uploadView is what the upload page shows.
 type uploadView struct {

@@ -1,4 +1,4 @@
-// Package notify sends the notification email about the upload sets (Phase 5 in docs/plan.md).
+// Package notify sends the notification email about the upload sets.
 package notify
 
 import (

@@ -1,6 +1,5 @@
 // The upload page: one card for each upload set, adding files, the upload of the files
-// in chunks, and the progress. See "Phase 4" and "Phase 4b" in docs/plan.md, and the API
-// in web/api.go.
+// in chunks, and the progress. The API is in web/api.go.
 //
 // The server renders the saved state of the sets (web/pages.templ). When the saved state
 // changes (a set is made, files are added, a file is complete or cancelled, a set closes),

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// The data for the notification email (Phase 5 in docs/plan.md).
+// The data for the notification email.
 
 // Unnotified returns the closed sets that were not in a notification email, oldest first, and
 // the number of active (uploading or open) sets. It skips the sets whose folder was deleted.
