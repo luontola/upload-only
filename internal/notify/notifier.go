@@ -47,7 +47,37 @@ type Notifier struct {
 	retryAt time.Time
 }
 
+// validate finds the options that a caller forgot to set, or set to an invalid value.
+func (o *Options) validate() error {
+	var errs []error
+	if o.Store == nil {
+		errs = append(errs, errors.New("Store is nil"))
+	}
+	if o.Pages == nil {
+		errs = append(errs, errors.New("Pages is nil"))
+	}
+	if o.Sender == nil {
+		errs = append(errs, errors.New("Sender is nil"))
+	}
+	if o.From == "" {
+		errs = append(errs, errors.New("From is empty"))
+	}
+	if o.To == "" {
+		errs = append(errs, errors.New("To is empty"))
+	}
+	if o.MinInterval <= 0 {
+		errs = append(errs, fmt.Errorf("MinInterval must be > 0, got %s", o.MinInterval))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("notify options: %w", err)
+	}
+	return nil
+}
+
 func New(opts Options) (*Notifier, error) {
+	if err := opts.validate(); err != nil {
+		return nil, err
+	}
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}

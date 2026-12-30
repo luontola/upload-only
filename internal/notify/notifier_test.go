@@ -138,6 +138,19 @@ func (e *env) check() []string {
 	return ids
 }
 
+func TestNewValidatesTheOptions(t *testing.T) {
+	_, err := New(Options{})
+	want := "notify options: Store is nil\n" +
+		"Pages is nil\n" +
+		"Sender is nil\n" +
+		"From is empty\n" +
+		"To is empty\n" +
+		"MinInterval must be > 0, got 0s"
+	if err == nil || err.Error() != want {
+		t.Errorf("got %v\nwant %s", err, want)
+	}
+}
+
 func TestSendsWhenTheUploadsHaveStopped(t *testing.T) {
 	e := newEnv(t)
 	first := e.createSet("me", "First") // closes at 07:00
