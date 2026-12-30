@@ -325,8 +325,8 @@ Notes for later phases:
    - Cancelling needs a new backend endpoint: `DELETE /api/sets/{uploadId}/files/{id}`. The file
      gets the status `cancelled`, and its `.partial/` data is deleted. A cancelled file does not
      keep the set in the `uploading` state, and it is not resumed when the same file is added again.
-     "Your uploads" shows a cancelled file in grey as "Cancelled". The daily email shows only
-     the number of cancelled files of each set. A complete file cannot be cancelled (409). If a `PUT` of the file is in progress, the result
+     "Your uploads" shows a cancelled file in grey as "Cancelled". The notification email lists
+     the cancelled files with the other files (changed in Phase 5: the plan said only their number). A complete file cannot be cancelled (409). If a `PUT` of the file is in progress, the result
      is 409 `busy`; the client aborts its own request first.
 2. UI for each file: name, size, `<progress>`, %, speed, remaining time. Plus one row for the
    totals. Speed = moving average over the last ~10 s. Update the DOM at most a few times a second.
