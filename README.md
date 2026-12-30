@@ -71,6 +71,8 @@ example of the app behind nginx with docker compose. `./scripts/test-deploy.sh` 
   with Docker's DNS on each request. Without them, nginx keeps the address from its start, and
   gives 502 after the app's container is made again with a new address, e.g. after an update.
 
+The example also limits the size of the logs of both containers.
+
 To copy the page config to the volume before the first start:
 
 ```sh

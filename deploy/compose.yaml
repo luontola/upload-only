@@ -1,8 +1,17 @@
 # An example of Upload Only behind nginx with docker compose. See "Running behind nginx" in README.md.
+
+# Docker does not limit the size of the logs by default.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   upload-only:
     image: ghcr.io/luontola/upload-only:latest
     restart: unless-stopped
+    logging: *logging
     environment:
       TZ: Europe/Helsinki
       # Read X-Forwarded-For and X-Forwarded-Proto only from nginx.
@@ -22,6 +31,7 @@ services:
   nginx:
     image: nginx:stable
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - upload-only
     ports:
