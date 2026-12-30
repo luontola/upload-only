@@ -30,7 +30,7 @@ Environment variables (with the defaults of the Docker image):
 | `LISTEN_ADDR` | `:8080` | HTTP listen address |
 | `DATA_DIR` | `/data` | Where the uploads are stored |
 | `CONFIG_FILE` | `/data/config.json` | The page config |
-| `MIN_FREE_BYTES` | `10000000000` | Refuse uploads when the free disk space would go below this |
+| `MIN_FREE_BYTES` | `10000000000` (10 GB) | Refuse uploads when the free disk space would go below this |
 | `CHUNK_SIZE` | `16777216` (16 MiB) | Upload chunk size. A reverse proxy must allow request bodies of this size. |
 | `MAX_FILES_PER_SET` | `1000` | The maximum number of files in one upload set. It protects the server and the notification email from a set with very many files. |
 | `SET_OPEN_DURATION` | `1h` | How long an upload set accepts more files after its last activity |
