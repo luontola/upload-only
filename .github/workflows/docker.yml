@@ -26,7 +26,9 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: go.mod
+          # The newest Go, the same as golang:1-trixie in the Dockerfile, so that the tests use
+          # the Go version that builds the image. go.mod has only the minimum version.
+          go-version: stable
 
       - name: Test
         # The e2e tests are not run in CI (yet). The runner has browser drivers on PATH,
