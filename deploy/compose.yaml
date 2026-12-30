@@ -7,8 +7,9 @@ services:
       TZ: Europe/Helsinki
       # Read X-Forwarded-For and X-Forwarded-Proto only from nginx.
       TRUSTED_PROXIES: 172.30.0.10
-      # The daily email. Compose reads ${MAILGUN_API_KEY} from an .env file next to this file,
+      # The notification email. Compose reads ${MAILGUN_API_KEY} from an .env file next to this file,
       # so that the key is not in this file.
+      # MAILGUN_API_BASE: https://api.mailgun.net  # only for a domain in the US region
       # MAILGUN_DOMAIN: mg.example.com
       # MAILGUN_API_KEY: ${MAILGUN_API_KEY}
       # NOTIFY_FROM: Upload Only <uploads@mg.example.com>
