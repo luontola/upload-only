@@ -145,8 +145,7 @@ Do this early, so that each later change can be deployed.
    - `EXPOSE 8080`, `VOLUME /data`, `ENV DATA_DIR=/data CONFIG_FILE=/data/config.json`.
    - The app imports `time/tzdata`, so `TZ=Europe/Helsinki` works.
 2. `.dockerignore`: `.git`, `tmp`, `.idea`, `*_templ.go`.
-3. `.github/workflows/docker.yml`: on push to `main`, every Monday (base image security updates),
-   and manually ("Run workflow" button; publishes only from `main`). Run `go vet` and the unit tests first
+3. `.github/workflows/docker.yml`: on push to `main`, and manually ("Run workflow" button; publishes only from `main`). Run `go vet` and the unit tests first
    (no e2e in CI for now). Build and push to `ghcr.io/luontola/upload-only` with tags
    `<yyyy-mm-dd>.<github.run_number>` (date in UTC) and `latest`. `permissions: contents: read,
    packages: write`. Lock the actions with
@@ -157,7 +156,8 @@ Do this early, so that each later change can be deployed.
 5. README: how to run the image (volume, env vars, `TZ`).
 6. (Added later.) `.github/workflows/vulncheck.yml`: every day, `govulncheck -mode=binary` on the
    binary of the published `latest` image (Go and the modules). It fails when the deployed image
-   is vulnerable, and GitHub sends an email. The tests in `docker.yml` use `go-version: stable`,
+   is vulnerable, and GitHub sends an email. Then run `docker.yml` by hand. (This replaced the
+   weekly build of `docker.yml`.) The tests in `docker.yml` use `go-version: stable`,
    the same newest Go as `golang:1-trixie`. Not covered: the vendored htmx and Simple.css.
 
 Done. Tested in the VM: the image is about 4 MB, amd64 and arm64 both build (amd64 cross-compiled
