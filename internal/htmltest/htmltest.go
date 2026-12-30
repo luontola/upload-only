@@ -25,7 +25,7 @@ func Visualize(s string) string {
 	if s == "" {
 		return ""
 	}
-	// Like the original, parse everything into <body>, so <title> etc. are visible too.
+	// Parse everything into <body>, so <title> etc. are visible too.
 	doc, err := html.Parse(strings.NewReader("<body>" + s))
 	if err != nil {
 		panic(err) // html.Parse fails only on read errors, and a strings.Reader has none
