@@ -26,7 +26,9 @@ jobs:
           go-version: stable
 
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+        # The newest version, so that the scan is up to date. The job can only read, so a bad release
+        # could not change the repo or the image.
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
 
       - name: Copy the binary from the image
         env:
