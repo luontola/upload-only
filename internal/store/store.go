@@ -2,7 +2,6 @@
 package store
 
 import (
-	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -25,8 +24,6 @@ const (
 	// maxOriginalNameBytes limits the file name from the client, which is saved in meta.json
 	// and shown in the email. Browsers give names of at most about 255 bytes.
 	maxOriginalNameBytes = 1024
-	// DefaultMaxFiles is the default of Options.MaxFiles.
-	DefaultMaxFiles = 1000
 	// activitySaveInterval limits how often a chunk upload writes lastActivityAt to meta.json.
 	activitySaveInterval = 10 * time.Second
 )
@@ -68,7 +65,7 @@ type Options struct {
 	SetOpenDuration      time.Duration
 	IncompleteSetTimeout time.Duration
 	// MaxFiles is the maximum number of files in a set, cancelled files included.
-	// It limits the work and the size of meta.json and the email. The default is DefaultMaxFiles.
+	// It limits the work and the size of meta.json and the email.
 	MaxFiles int
 	// Now is the clock. The default is time.Now.
 	Now func() time.Time
@@ -95,15 +92,44 @@ type set struct {
 	busy map[int]bool
 }
 
+// validate finds the options that a caller forgot to set, or set to an invalid value.
+func (o *Options) validate() error {
+	var errs []error
+	if o.Dir == "" {
+		errs = append(errs, errors.New("Dir is empty"))
+	}
+	if o.ChunkSize <= 0 {
+		errs = append(errs, fmt.Errorf("ChunkSize must be > 0, got %d", o.ChunkSize))
+	}
+	if o.MinFreeBytes < 0 {
+		errs = append(errs, fmt.Errorf("MinFreeBytes must be >= 0, got %d", o.MinFreeBytes))
+	}
+	if o.MaxFiles <= 0 {
+		errs = append(errs, fmt.Errorf("MaxFiles must be > 0, got %d", o.MaxFiles))
+	}
+	if o.SetOpenDuration <= 0 {
+		errs = append(errs, fmt.Errorf("SetOpenDuration must be > 0, got %s", o.SetOpenDuration))
+	}
+	if o.IncompleteSetTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("IncompleteSetTimeout must be > 0, got %s", o.IncompleteSetTimeout))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("store options: %w", err)
+	}
+	return nil
+}
+
 // Open reads the upload sets in opts.Dir, so that uploads can continue after a restart.
 func Open(opts Options) (*Store, error) {
+	if err := opts.validate(); err != nil {
+		return nil, err
+	}
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
 	if opts.FreeBytes == nil {
 		opts.FreeBytes = DiskFree
 	}
-	opts.MaxFiles = cmp.Or(opts.MaxFiles, DefaultMaxFiles)
 	s := &Store{
 		opts:      opts,
 		sets:      map[string]*set{},

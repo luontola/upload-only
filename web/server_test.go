@@ -33,6 +33,7 @@ func testOptions(t *testing.T) Options {
 	st, err := store.Open(store.Options{
 		Dir:                  t.TempDir(),
 		ChunkSize:            4,
+		MaxFiles:             10,
 		SetOpenDuration:      time.Hour,
 		IncompleteSetTimeout: 6 * time.Hour,
 	})

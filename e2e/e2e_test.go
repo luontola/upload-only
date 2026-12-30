@@ -70,6 +70,7 @@ func startApp(t *testing.T, opts appOptions) *testApp {
 	st, err := store.Open(store.Options{
 		Dir:                  app.DataDir,
 		ChunkSize:            chunkSize,
+		MaxFiles:             1000,
 		SetOpenDuration:      cmp.Or(opts.setOpenDuration, time.Hour),
 		IncompleteSetTimeout: 6 * time.Hour,
 	})

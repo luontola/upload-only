@@ -125,6 +125,19 @@ func assertOffsetError(t *testing.T, err error, want int64) {
 
 // Creating sets
 
+func TestOpenValidatesTheOptions(t *testing.T) {
+	_, err := Open(Options{MinFreeBytes: -1})
+	want := "store options: Dir is empty\n" +
+		"ChunkSize must be > 0, got 0\n" +
+		"MinFreeBytes must be >= 0, got -1\n" +
+		"MaxFiles must be > 0, got 0\n" +
+		"SetOpenDuration must be > 0, got 0s\n" +
+		"IncompleteSetTimeout must be > 0, got 0s"
+	if err == nil || err.Error() != want {
+		t.Errorf("got %v\nwant %s", err, want)
+	}
+}
+
 func TestCreateSet(t *testing.T) {
 	e := newEnv(t)
 

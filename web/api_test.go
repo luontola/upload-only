@@ -35,6 +35,8 @@ type apiTest struct {
 	handler http.Handler
 }
 
+const testMaxFiles = 10
+
 func newAPITest(t *testing.T) *apiTest {
 	t.Helper()
 	return newAPITestWith(t, func(*Options) {})
@@ -47,6 +49,7 @@ func newAPITestWith(t *testing.T, configure func(*Options)) *apiTest {
 		Dir:                  a.dir,
 		ChunkSize:            4,
 		MinFreeBytes:         1000,
+		MaxFiles:             testMaxFiles,
 		SetOpenDuration:      time.Hour,
 		IncompleteSetTimeout: 6 * time.Hour,
 		Now:                  func() time.Time { return a.now },
@@ -210,11 +213,11 @@ func TestAPICreateSetValidation(t *testing.T) {
 
 func TestAPICreateSetWithTooManyFiles(t *testing.T) {
 	a := newAPITest(t)
-	files := strings.Repeat(`{"name": "a", "size": 1},`, store.DefaultMaxFiles) + `{"name": "a", "size": 1}`
+	files := strings.Repeat(`{"name": "a", "size": 1},`, testMaxFiles) + `{"name": "a", "size": 1}`
 
 	resp := a.request("POST", "/api/sets", `{"page": "me", "form": {"name": "x"}, "files": [`+files+`]}`)
 
-	assertResponse(t, resp, 400, `{"error":"too many files","message":"An upload set can have at most 1000 files. Put the files into a zip file, and upload it."}`)
+	assertResponse(t, resp, 400, `{"error":"too many files","message":"An upload set can have at most 10 files. Put the files into a zip file, and upload it."}`)
 }
 
 func TestAPICreateSetAtMaxLength(t *testing.T) {

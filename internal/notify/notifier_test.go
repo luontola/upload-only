@@ -58,6 +58,7 @@ func (e *env) restart() {
 	st, err := store.Open(store.Options{
 		Dir:                  e.dir,
 		ChunkSize:            4,
+		MaxFiles:             10,
 		SetOpenDuration:      time.Hour,
 		IncompleteSetTimeout: 6 * time.Hour,
 		Now:                  func() time.Time { return e.now },
@@ -391,7 +392,7 @@ func TestEmailWithTheLargestSetsIsSmall(t *testing.T) {
 	// The largest file and form values that the API accepts. Mailgun refuses messages over 25 MB.
 	long := strings.Repeat("x", 1024)
 	var files []store.FileInfo
-	for j := range store.DefaultMaxFiles {
+	for j := range 1000 { // the default of MAX_FILES_PER_SET
 		files = append(files, store.FileInfo{ID: j, Name: long[:200], OriginalName: long})
 	}
 	var sets []store.SetInfo
