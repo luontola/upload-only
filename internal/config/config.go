@@ -16,11 +16,13 @@ import (
 
 // Config is the configuration from environment variables.
 type Config struct {
-	ListenAddr     string
-	DataDir        string
-	ConfigFile     string
-	MinFreeBytes   int64
-	ChunkSize      int64
+	ListenAddr   string
+	DataDir      string
+	ConfigFile   string
+	MinFreeBytes int64
+	ChunkSize    int64
+	// MaxFilesPerSet is the maximum number of files in an upload set.
+	MaxFilesPerSet int
 	TrustedProxies proxy.Trusted
 	// SetOpenDuration is how long a set with only complete files accepts more files after its last activity.
 	SetOpenDuration time.Duration
@@ -61,6 +63,7 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 		ConfigFile:           cmp.Or(getenv("CONFIG_FILE"), "./config.json"),
 		MinFreeBytes:         p.int64("MIN_FREE_BYTES", 10_000_000_000, 0),
 		ChunkSize:            p.int64("CHUNK_SIZE", 16*1024*1024, 1),
+		MaxFilesPerSet:       int(p.int64("MAX_FILES_PER_SET", 1000, 1)),
 		TrustedProxies:       p.trustedProxies("TRUSTED_PROXIES"),
 		SetOpenDuration:      p.duration("SET_OPEN_DURATION", time.Hour),
 		IncompleteSetTimeout: p.duration("INCOMPLETE_SET_TIMEOUT", 6*time.Hour),

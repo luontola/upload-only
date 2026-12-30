@@ -41,7 +41,7 @@ These were decided with the user. Do not change them without asking.
 |---|---|
 | Upload protocol | Custom chunked, resumable upload: `PUT` with an offset. Not tus. |
 | Disk space | Refuse uploads when free space would go below 10 GB (configurable). |
-| Limits | No per-set or per-IP size limits. |
+| Limits | No per-set or per-IP size limits. A set can have at most `MAX_FILES_PER_SET` (1000) files, so that one request cannot use much CPU, memory or inodes, or make the email too large (security review, 2026-12-30). |
 | Upload set | Each set has its own card on the upload page. Files that the user adds to a card go to its set while the set is **open**: during the upload and for 1 hour after the last activity. After that the set is **closed**, and the user adds a new card ("Upload another set of files"). The form of a started set cannot change. See "Set lifecycle" in Phase 3 and Phase 4b. (This changes the original spec, which said that later files go to a new set.) |
 | Upload ID | `<yyyy-mm-dd>_<HHMMSS>_<name>_<rand4>`, e.g. `2026-12-01_153012_John_Doe_k3f9`. The ID is also the folder name. |
 | Time zone | Server time zone (`time.Local`). Production sets `TZ` in the container. Embed `time/tzdata` so `TZ` works in a distroless image. |
@@ -64,6 +64,7 @@ These were decided with the user. Do not change them without asking.
 | `CONFIG_FILE` | `./config.json` | Page config (see Phase 1) |
 | `MIN_FREE_BYTES` | `10000000000` | Refuse uploads below this free space |
 | `CHUNK_SIZE` | `16777216` (16 MiB) | Upload chunk size that the server tells the client. Tests use a small value. |
+| `MAX_FILES_PER_SET` | `1000` | The maximum number of files in a set (cancelled files included) |
 | `SET_OPEN_DURATION` | `1h` | How long a complete set accepts more files after the last activity |
 | `INCOMPLETE_SET_TIMEOUT` | `6h` | A set with incomplete files closes after this much inactivity |
 | `TRUSTED_PROXIES` | (empty) | Comma-separated CIDRs. Read `X-Forwarded-For` / `X-Forwarded-Proto` only from these. |

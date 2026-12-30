@@ -208,6 +208,15 @@ func TestAPICreateSetValidation(t *testing.T) {
 	}
 }
 
+func TestAPICreateSetWithTooManyFiles(t *testing.T) {
+	a := newAPITest(t)
+	files := strings.Repeat(`{"name": "a", "size": 1},`, store.DefaultMaxFiles) + `{"name": "a", "size": 1}`
+
+	resp := a.request("POST", "/api/sets", `{"page": "me", "form": {"name": "x"}, "files": [`+files+`]}`)
+
+	assertResponse(t, resp, 400, `{"error":"too many files","message":"An upload set can have at most 1000 files. Put the files into a zip file, and upload it."}`)
+}
+
 func TestAPICreateSetAtMaxLength(t *testing.T) {
 	a := newAPITest(t)
 	a.createSet(`{"page": "me", "form": {"name": "` + strings.Repeat("ä", 1000) + `"}, "files": [{"name": "a", "size": 1}]}`)

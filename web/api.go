@@ -279,9 +279,13 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 
 func writeStoreError(w http.ResponseWriter, err error) {
 	var offsetErr *store.OffsetError
+	var tooManyErr *store.TooManyFilesError
 	switch {
 	case errors.As(err, &offsetErr):
 		writeJSON(w, http.StatusConflict, errorJSON{Error: "offset", Message: err.Error(), Offset: &offsetErr.Offset})
+	case errors.As(err, &tooManyErr):
+		writeError(w, http.StatusBadRequest, "too many files", fmt.Sprintf(
+			"An upload set can have at most %d files. Put the files into a zip file, and upload it.", tooManyErr.Max))
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not found", "The upload set or file was not found.")
 	case errors.Is(err, store.ErrClosed):

@@ -2,6 +2,7 @@
 package store
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -21,6 +22,8 @@ import (
 const (
 	dirPerm  = 0o750
 	filePerm = 0o640
+	// DefaultMaxFiles is the default of Options.MaxFiles.
+	DefaultMaxFiles = 1000
 	// activitySaveInterval limits how often a chunk upload writes lastActivityAt to meta.json.
 	activitySaveInterval = 10 * time.Second
 )
@@ -46,12 +49,24 @@ func (e *OffsetError) Error() string {
 	return fmt.Sprintf("wrong offset: the upload continues from offset %d", e.Offset)
 }
 
+// TooManyFilesError tells that the set would have more than Max files.
+type TooManyFilesError struct {
+	Max int
+}
+
+func (e *TooManyFilesError) Error() string {
+	return fmt.Sprintf("an upload set can have at most %d files", e.Max)
+}
+
 type Options struct {
 	Dir                  string
 	ChunkSize            int64
 	MinFreeBytes         int64
 	SetOpenDuration      time.Duration
 	IncompleteSetTimeout time.Duration
+	// MaxFiles is the maximum number of files in a set, cancelled files included.
+	// It limits the work and the size of meta.json and the email. The default is DefaultMaxFiles.
+	MaxFiles int
 	// Now is the clock. The default is time.Now.
 	Now func() time.Time
 	// FreeBytes returns the free disk space. The default is DiskFree.
@@ -85,6 +100,7 @@ func Open(opts Options) (*Store, error) {
 	if opts.FreeBytes == nil {
 		opts.FreeBytes = DiskFree
 	}
+	opts.MaxFiles = cmp.Or(opts.MaxFiles, DefaultMaxFiles)
 	s := &Store{
 		opts:      opts,
 		sets:      map[string]*set{},
@@ -181,9 +197,12 @@ type FileUpload struct {
 	Complete bool   `json:"complete"`
 }
 
-func validateFiles(files []NewFile) (int64, error) {
+func (s *Store) validateFiles(files []NewFile) (int64, error) {
 	if len(files) == 0 {
 		return 0, fmt.Errorf("%w: no files", ErrInvalid)
+	}
+	if len(files) > s.opts.MaxFiles {
+		return 0, &TooManyFilesError{Max: s.opts.MaxFiles}
 	}
 	var total int64
 	for _, f := range files {
@@ -208,7 +227,7 @@ func (s *Store) checkFreeSpace(needed int64) error {
 
 // CreateSet makes a new upload set for the files.
 func (s *Store) CreateSet(req CreateRequest) (*Upload, error) {
-	total, err := validateFiles(req.Files)
+	total, err := s.validateFiles(req.Files)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +306,7 @@ func randIndex(n int) int {
 // continues from where it was. If the set is closed, or the form values are different,
 // the result is ErrClosed, and the client must make a new set.
 func (s *Store) AddFiles(uploadID, sessionHash string, form map[string]string, files []NewFile) (*Upload, error) {
-	if _, err := validateFiles(files); err != nil {
+	if _, err := s.validateFiles(files); err != nil {
 		return nil, err
 	}
 	st, err := s.lookup(uploadID, sessionHash)
@@ -337,6 +356,9 @@ func (s *Store) addFiles(st *set, files []NewFile, now time.Time) (*Upload, erro
 		needed += f.Size
 		newFiles = append(newFiles, f)
 		upload.Files = append(upload.Files, FileUpload{ID: f.ID, Name: f.Name, Complete: f.Size == 0})
+	}
+	if len(st.meta.Files)+len(newFiles) > s.opts.MaxFiles {
+		return nil, &TooManyFilesError{Max: s.opts.MaxFiles}
 	}
 	if err := s.checkFreeSpace(needed); err != nil {
 		return nil, err

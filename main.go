@@ -33,6 +33,7 @@ func main() {
 	st, err := store.Open(store.Options{
 		Dir:                  cfg.DataDir,
 		ChunkSize:            cfg.ChunkSize,
+		MaxFiles:             cfg.MaxFilesPerSet,
 		MinFreeBytes:         cfg.MinFreeBytes,
 		SetOpenDuration:      cfg.SetOpenDuration,
 		IncompleteSetTimeout: cfg.IncompleteSetTimeout,

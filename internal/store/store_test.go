@@ -17,6 +17,7 @@ const (
 	sessionA = "session-a-hash"
 	sessionB = "session-b-hash"
 	minFree  = 1000
+	maxFiles = 6
 )
 
 type env struct {
@@ -48,6 +49,7 @@ func (e *env) restart() {
 		MinFreeBytes:         minFree,
 		SetOpenDuration:      time.Hour,
 		IncompleteSetTimeout: 6 * time.Hour,
+		MaxFiles:             maxFiles,
 		Now:                  func() time.Time { return e.now },
 		FreeBytes:            func(string) (int64, error) { return e.free, nil },
 	})
@@ -255,6 +257,26 @@ func TestCreateSetRefusesWhenDiskIsFull(t *testing.T) {
 	}
 
 	e.create("x", file("a", 10), file("b", 5)) // exactly at the limit
+}
+
+func TestCreateSetRefusesTooManyFiles(t *testing.T) {
+	e := newEnv(t)
+	files := make([]NewFile, maxFiles+1)
+	for i := range files {
+		files[i] = file("a", 1)
+	}
+
+	_, err := e.store.CreateSet(CreateRequest{Files: files, Client: Client{SessionHash: sessionA}})
+	var tooMany *TooManyFilesError
+	if !errors.As(err, &tooMany) || tooMany.Max != maxFiles {
+		t.Errorf("got %v, want TooManyFilesError", err)
+	}
+	entries, _ := os.ReadDir(e.dir)
+	if len(entries) != 0 {
+		t.Errorf("a folder was made: %v", entries)
+	}
+
+	e.create("x", files[:maxFiles]...) // exactly at the limit
 }
 
 // Uploading chunks
@@ -690,6 +712,40 @@ func TestAddFilesRefusesWhenDiskIsFull(t *testing.T) {
 	}
 	if got := len(e.meta(id).Files); got != 1 {
 		t.Errorf("files in meta: got %d, want 1", got)
+	}
+}
+
+func TestAddFilesRefusesTooManyFiles(t *testing.T) {
+	e := newEnv(t)
+	id := e.create("x", file("a.txt", 2), file("b.txt", 2), file("c.txt", 2)).UploadID
+	if err := e.store.CancelFile(id, sessionA, 2); err != nil {
+		t.Fatal(err)
+	}
+	newFiles := func(n int) []NewFile {
+		files := make([]NewFile, n)
+		for i := range files {
+			files[i] = file("new.txt", 1)
+		}
+		return files
+	}
+
+	// cancelled files count too
+	_, err := e.store.AddFiles(id, sessionA, e.meta(id).Form, newFiles(maxFiles-3+1))
+	var tooMany *TooManyFilesError
+	if !errors.As(err, &tooMany) {
+		t.Errorf("got %v, want TooManyFilesError", err)
+	}
+	if got := len(e.meta(id).Files); got != 3 {
+		t.Errorf("files in meta: got %d, want 3", got)
+	}
+
+	// a resumed file is not a new file
+	_, err = e.store.AddFiles(id, sessionA, e.meta(id).Form, append(newFiles(maxFiles-3), file("a.txt", 2)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(e.meta(id).Files); got != maxFiles {
+		t.Errorf("files in meta: got %d, want %d", got, maxFiles)
 	}
 }
 

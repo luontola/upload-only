@@ -19,7 +19,7 @@ func TestFromEnvDefaults(t *testing.T) {
 
 	got := fmt.Sprintf("%+v", *cfg)
 	want := "{ListenAddr::8080 DataDir:./tmp/data ConfigFile:./config.json MinFreeBytes:10000000000 " +
-		"ChunkSize:16777216 TrustedProxies:[] SetOpenDuration:1h0m0s IncompleteSetTimeout:6h0m0s " +
+		"ChunkSize:16777216 MaxFilesPerSet:1000 TrustedProxies:[] SetOpenDuration:1h0m0s IncompleteSetTimeout:6h0m0s " +
 		"MailgunAPIBase:https://api.eu.mailgun.net MailgunDomain: MailgunAPIKey: NotifyFrom: NotifyTo: NotifyMinInterval:12h0m0s}"
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -36,6 +36,7 @@ func TestFromEnv(t *testing.T) {
 		"CONFIG_FILE":            "/data/config.json",
 		"MIN_FREE_BYTES":         "0",
 		"CHUNK_SIZE":             "1024",
+		"MAX_FILES_PER_SET":      "50",
 		"TRUSTED_PROXIES":        "10.0.0.0/8,172.16.0.1",
 		"SET_OPEN_DURATION":      "30m",
 		"INCOMPLETE_SET_TIMEOUT": "90s",
@@ -52,7 +53,7 @@ func TestFromEnv(t *testing.T) {
 
 	got := fmt.Sprintf("%+v", *cfg)
 	want := "{ListenAddr:127.0.0.1:9000 DataDir:/data ConfigFile:/data/config.json MinFreeBytes:0 " +
-		"ChunkSize:1024 TrustedProxies:[10.0.0.0/8 172.16.0.1/32] SetOpenDuration:30m0s IncompleteSetTimeout:1m30s " +
+		"ChunkSize:1024 MaxFilesPerSet:50 TrustedProxies:[10.0.0.0/8 172.16.0.1/32] SetOpenDuration:30m0s IncompleteSetTimeout:1m30s " +
 		"MailgunAPIBase:https://api.mailgun.net MailgunDomain:mg.example.com MailgunAPIKey:(secret) " +
 		"NotifyFrom:Upload Only <uploads@mg.example.com> NotifyTo:owner@example.com NotifyMinInterval:24h0m0s}"
 	if got != want {
@@ -74,6 +75,7 @@ func TestFromEnvErrors(t *testing.T) {
 		{"MIN_FREE_BYTES", "10GB", `MIN_FREE_BYTES: "10GB" is not an integer >= 0`},
 		{"MIN_FREE_BYTES", "-1", `MIN_FREE_BYTES: "-1" is not an integer >= 0`},
 		{"CHUNK_SIZE", "0", `CHUNK_SIZE: "0" is not an integer >= 1`},
+		{"MAX_FILES_PER_SET", "0", `MAX_FILES_PER_SET: "0" is not an integer >= 1`},
 		{"SET_OPEN_DURATION", "1 hour", `SET_OPEN_DURATION: "1 hour" is not a positive duration`},
 		{"INCOMPLETE_SET_TIMEOUT", "0s", `INCOMPLETE_SET_TIMEOUT: "0s" is not a positive duration`},
 		{"NOTIFY_MIN_INTERVAL", "1 day", `NOTIFY_MIN_INTERVAL: "1 day" is not a positive duration`},
