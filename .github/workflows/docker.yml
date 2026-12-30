@@ -29,12 +29,15 @@ jobs:
           go-version: stable
 
       - name: Test
-        # The e2e tests are not run in CI (yet). The runner has browser drivers on PATH,
-        # so the e2e package is left out explicitly.
+        # The e2e tests run in the runner's Chrome and Firefox. E2E_BROWSERS makes the tests fail,
+        # not skip, if a driver is missing. The runner has the drivers' folders in these variables.
+        env:
+          E2E_BROWSERS: chrome,firefox
         run: |
+          export PATH="${CHROMEWEBDRIVER:+$CHROMEWEBDRIVER:}${GECKOWEBDRIVER:+$GECKOWEBDRIVER:}$PATH"
           go generate ./...
           go vet ./...
-          go test $(go list ./... | grep -v /e2e)
+          go test ./...
 
       - name: Image tags
         id: tags
