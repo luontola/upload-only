@@ -13,7 +13,7 @@ because it contains later decisions.
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [x] Phase 4b: Upload page redesign (one card for each upload set)
-- [x] Phase 5: Notification email (Mailgun) (tested with a fake Mailgun; a test with the real Mailgun is still needed)
+- [x] Phase 5: Notification email (Mailgun)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
 ## Working rules

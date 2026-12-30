@@ -52,8 +52,8 @@ func TestMailgunSendError(t *testing.T) {
 
 	err := m.Send(context.Background(), Message{})
 
-	if err == nil || !strings.Contains(err.Error(), `401 Unauthorized: {"message": "Invalid private key"}`) {
-		t.Errorf("got %v, want the status and the response", err)
+	if err == nil || !strings.Contains(err.Error(), `401 Unauthorized: {"message": "Invalid private key"} (check MAILGUN_API_KEY and MAILGUN_DOMAIN, and that MAILGUN_API_BASE is the region of the domain)`) {
+		t.Errorf("got %v, want the status, the response and a hint", err)
 	}
 	if strings.Contains(err.Error(), "key-123") {
 		t.Errorf("the error has the API key: %v", err)

@@ -55,7 +55,12 @@ func (m *Mailgun) Send(ctx context.Context, msg Message) error {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1000))
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return fmt.Errorf("mailgun: %s: %s", resp.Status, strings.TrimSpace(string(body)))
+		hint := ""
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusNotFound {
+			// Mailgun gives these also for a domain in the other region.
+			hint = " (check MAILGUN_API_KEY and MAILGUN_DOMAIN, and that MAILGUN_API_BASE is the region of the domain)"
+		}
+		return fmt.Errorf("mailgun: %s: %s%s", resp.Status, strings.TrimSpace(string(body)), hint)
 	}
 	return nil
 }
