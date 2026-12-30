@@ -452,6 +452,7 @@ func (s *Store) CancelFile(uploadID, sessionHash string, fileID int) error {
 // SetInfo is an upload set as the upload page shows it.
 type SetInfo struct {
 	UploadID  string
+	Page      string
 	Form      map[string]string
 	CreatedAt time.Time
 	State     State
@@ -495,6 +496,7 @@ func (s *Store) setInfo(st *set) SetInfo {
 	m := &st.meta
 	info := SetInfo{
 		UploadID:  m.UploadID,
+		Page:      m.Page,
 		Form:      maps.Clone(m.Form),
 		CreatedAt: m.CreatedAt,
 		State:     s.state(st),
