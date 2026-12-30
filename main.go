@@ -13,6 +13,7 @@ import (
 	_ "time/tzdata" // TZ works also in an image without /usr/share/zoneinfo
 
 	"github.com/luontola/upload-only/internal/config"
+	"github.com/luontola/upload-only/internal/notify"
 	"github.com/luontola/upload-only/internal/store"
 	"github.com/luontola/upload-only/web"
 )
@@ -59,6 +60,28 @@ func main() {
 	}()
 
 	go closeIdleSets(ctx, st)
+
+	if cfg.NotifyEnabled() {
+		notifier, err := notify.New(notify.Options{
+			Store: st,
+			Pages: pages,
+			Sender: &notify.Mailgun{
+				APIBase: cfg.MailgunAPIBase,
+				Domain:  cfg.MailgunDomain,
+				APIKey:  cfg.MailgunAPIKey,
+			},
+			From: cfg.NotifyFrom,
+			To:   cfg.NotifyTo,
+			Time: cfg.NotifyTime,
+		})
+		if err != nil {
+			log.Fatalf("daily email: %v", err)
+		}
+		go notifier.Run(ctx)
+		log.Printf("Daily email: at or after %s, to %s", cfg.NotifyTime, cfg.NotifyTo)
+	} else {
+		log.Printf("WARNING: the daily email is off, because MAILGUN_DOMAIN is not set")
+	}
 
 	log.Printf("Listening on %s", cfg.ListenAddr)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

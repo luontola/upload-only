@@ -13,7 +13,7 @@ because it contains later decisions.
 - [x] Phase 3: Upload backend (upload sets, chunked PUT, MD5, meta.json)
 - [x] Phase 4: Upload UI (drag and drop, progress, resume, set list, copy ID)
 - [x] Phase 4b: Upload page redesign (one card for each upload set)
-- [ ] Phase 5: Daily notification email (Mailgun) — after the first production deployment (Phase 6 first)
+- [x] Phase 5: Daily notification email (Mailgun) (tested with a fake Mailgun; a test with the real Mailgun is still needed)
 - [ ] Phase 6: Hardening and docs (reverse proxy notes, review)
 
 ## Working rules
@@ -68,7 +68,7 @@ These were decided with the user. Do not change them without asking.
 | `INCOMPLETE_SET_TIMEOUT` | `6h` | A set with incomplete files closes after this much inactivity |
 | `TRUSTED_PROXIES` | (empty) | Comma-separated CIDRs. Read `X-Forwarded-For` / `X-Forwarded-Proto` only from these. |
 | `MAILGUN_API_BASE` | `https://api.eu.mailgun.net` | `https://api.mailgun.net` for the US region |
-| `MAILGUN_DOMAIN`, `MAILGUN_API_KEY` | (empty) | If empty, notifications are disabled (log a warning at startup) |
+| `MAILGUN_DOMAIN`, `MAILGUN_API_KEY` | (empty) | If empty, notifications are disabled (log a warning at startup). Set these and `NOTIFY_FROM`, `NOTIFY_TO` all, or none. |
 | `NOTIFY_FROM`, `NOTIFY_TO` | (empty) | Email addresses |
 | `NOTIFY_TIME` | `08:00` | Daily summary time, server time zone |
 | `TZ` | (system) | Time zone |
@@ -601,6 +601,24 @@ Notes for later phases:
    (back off, e.g. at most once per 15 min).
 6. Tests with a fake Mailgun (`httptest.Server`) and a fake clock: sends once a day, waits for
    active (uploading or open) sets, failed send is retried, sent sets are not repeated.
+
+### Done
+
+Notes for later phases:
+- Code: `internal/notify` (`Notifier` with the schedule, `Mailgun`, the email text in `summary.go`),
+  `internal/store/notify.go` (`Unnotified`, `MarkNotified`, `DiskUsage`, `FreeBytes`, the app state),
+  `internal/bytesize` (the same sizes as the upload page). `main.go` starts it if `MAILGUN_DOMAIN` is set.
+- `config.Secret` hides the API key in `%v` output.
+- The sizes on disk come from the folders on disk, not from meta.json, so they include meta.json
+  and the `.partial` state files. The incomplete data is listed for all sets on disk, also the
+  sets of earlier emails, until the owner deletes it.
+- A set whose folder the owner deleted is not in the email, and it does not count as active.
+  (The store still has it in memory until a restart.)
+- After a send, the sent time is saved in each meta.json, and the date in state.json. If saving
+  fails, the error is logged, and the date is kept in memory, so the email is not sent again on
+  the same day. Sets that were not marked can be in the next day's email again.
+- The first email after the deployment of Phase 5 has all the closed sets on disk, because none of
+  them has `notification.sentAt`.
 
 ## Phase 6: Hardening and docs
 
