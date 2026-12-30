@@ -36,9 +36,9 @@ const (
 	retryDelay = 15 * time.Minute
 )
 
-// Notifier sends an email when there are closed sets that were not in an email, no set is
-// active, and the last email was at least MinInterval ago. So the email waits until the
-// uploads end, and the first email after a quiet time comes soon.
+// Notifier sends an email when there are closed sets that were not in an email, and the last
+// email was at least MinInterval ago. It does not wait for the active (uploading or open) sets:
+// they are in a later email, when they are closed. So uploads all the time cannot stop the email.
 type Notifier struct {
 	opts Options
 	// lastSentAt is the time of the last email, or zero.
@@ -82,11 +82,11 @@ func (n *Notifier) Check(ctx context.Context) (sent bool, err error) {
 		return false, nil
 	}
 	sets, active := n.opts.Store.Unnotified()
-	if len(sets) == 0 || active {
+	if len(sets) == 0 {
 		return false, nil
 	}
 
-	msg := n.message(sets, now)
+	msg := n.message(sets, active, now)
 	if err := n.opts.Sender.Send(ctx, msg); err != nil {
 		n.retryAt = now.Add(retryDelay)
 		return false, fmt.Errorf("send failed, trying again after %s: %w", n.retryAt.Format("15:04"), err)
@@ -108,8 +108,8 @@ func (n *Notifier) Check(ctx context.Context) (sent bool, err error) {
 	return true, errors.Join(errs...)
 }
 
-func (n *Notifier) message(sets []store.SetInfo, now time.Time) Message {
-	d := summaryData{Sets: sets, Pages: n.opts.Pages, Location: now.Location()}
+func (n *Notifier) message(sets []store.SetInfo, active int, now time.Time) Message {
+	d := summaryData{Sets: sets, Active: active, Pages: n.opts.Pages, Location: now.Location()}
 	d.Usage, d.UsageErr = n.opts.Store.DiskUsage()
 	d.Free, d.FreeErr = n.opts.Store.FreeBytes()
 	subject, text := d.format()

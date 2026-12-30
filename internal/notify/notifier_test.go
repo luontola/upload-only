@@ -180,19 +180,22 @@ func TestWaitsForTheMinInterval(t *testing.T) {
 	}
 }
 
-func TestWaitsUntilNoSetIsActive(t *testing.T) {
+func TestDoesNotWaitForActiveSets(t *testing.T) {
 	e := newEnv(t)
 	closed := e.createSet("me", "Closed") // closes at 07:00
 	e.at("06:30")
 	open := e.createSet("me", "Open") // closes at 07:30
 
 	e.at("07:00")
-	if got := e.check(); got != nil {
-		t.Errorf("while a set is open: got an email with %v", got)
+	if got := e.check(); !slices.Equal(got, []string{closed}) {
+		t.Errorf("while a set is open: got %v, want only %v", got, []string{closed})
 	}
-	e.at("07:30")
-	if got := e.check(); !slices.Equal(got, []string{closed, open}) {
-		t.Errorf("got %v, want %v", got, []string{closed, open})
+	if text := e.sender.sent[0].Text; !strings.Contains(text, "\nStill uploading or open: 1 upload set. They will be in a later email.\n") {
+		t.Errorf("the email does not tell about the open set:\n%s", text)
+	}
+	e.at("19:00")
+	if got := e.check(); !slices.Equal(got, []string{open}) {
+		t.Errorf("after 12 hours: got %v, want %v", got, []string{open})
 	}
 }
 

@@ -577,17 +577,21 @@ Notes for later phases:
 ## Phase 5: Notification email
 
 **Changed after the first version:** the email is not sent at a time of day (`NOTIFY_TIME`), but
-when the uploads have stopped and at least `NOTIFY_MIN_INTERVAL` (default 12 h) has gone since the
+when a set is closed and at least `NOTIFY_MIN_INTERVAL` (default 12 h) has gone since the
 last email. The spec says "one summary mail per day"; the user chose 12 h. With a time of day,
 the email came the next morning; now the first email after a quiet time comes soon.
+
+**Changed also:** the email does not wait until no set is active. With new uploads all the time,
+or an abandoned upload (active for 6 h), the email could wait for a long time or forever. Each set
+closes on its own, and the email has only closed sets, so the spec's reason to wait (a set that
+can still change) does not apply. The email tells the number of active sets, which are in a later email.
 
 1. Only **closed** sets go into the email (see "Set lifecycle" in Phase 3). A set that is
    `uploading` or `open` is **active**.
 2. Scheduler goroutine, checks every minute (inject the clock for tests):
    send when all of these are true:
    - the last email was `NOTIFY_MIN_INTERVAL` ago or more (`.upload-only/state.json` → `lastSentAt`),
-   - there is at least one closed set without `notification.sentAt`,
-   - **no set is active** (the spec says: wait until all uploads have completed).
+   - there is at least one closed set without `notification.sentAt`.
    It also checks at startup.
 3. Email content (plain text is enough; HTML optional). Near the top, before the details:
    - free disk space on `DATA_DIR` (`store.DiskFree`),
@@ -603,7 +607,7 @@ the email came the next morning; now the first email after a quiet time comes so
 5. Only after a 2xx response: set `notification.sentAt` in each meta.json and
    `lastSentAt` in state.json. On failure: log, and try again at the next check
    (back off, e.g. at most once per 15 min).
-6. Tests with a fake Mailgun (`httptest.Server`) and a fake clock: waits for the interval, waits for
+6. Tests with a fake Mailgun (`httptest.Server`) and a fake clock: waits for the interval, does not wait for
    active (uploading or open) sets, failed send is retried, sent sets are not repeated.
 
 ### Done
@@ -616,7 +620,7 @@ Notes for later phases:
 - The sizes on disk come from the folders on disk, not from meta.json, so they include meta.json
   and the `.partial` state files. The incomplete data is listed for all sets on disk, also the
   sets of earlier emails, until the owner deletes it.
-- A set whose folder the owner deleted is not in the email, and it does not count as active.
+- A set whose folder the owner deleted is not in the email, and it is not counted as active.
   (The store still has it in memory until a restart.)
 - After a send, the sent time is saved in each meta.json and in state.json. If saving fails, the
   error is logged, and the time is kept in memory, so the email is not sent again before the

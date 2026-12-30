@@ -40,7 +40,7 @@ Environment variables (with the defaults of the Docker image):
 | `MAILGUN_API_KEY` | (empty) | Mailgun API key |
 | `NOTIFY_FROM` | (empty) | Sender of the notification email, e.g. `Upload Only <uploads@mg.example.com>` |
 | `NOTIFY_TO` | (empty) | Recipient of the notification email. Separate many addresses with commas. |
-| `NOTIFY_MIN_INTERVAL` | `12h` | The shortest time from one email to the next. The app sends an email when the uploads have stopped and the upload sets are closed. |
+| `NOTIFY_MIN_INTERVAL` | `12h` | The shortest time from one email to the next. An email lists the upload sets that closed since the last email. |
 | `TZ` | UTC | Time zone for the upload IDs and the notification email, e.g. `Europe/Helsinki` |
 
 The app does not use HTTPS itself. Put it behind a reverse proxy that handles HTTPS,

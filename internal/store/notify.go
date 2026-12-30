@@ -15,15 +15,15 @@ import (
 
 // The data for the notification email (Phase 5 in docs/plan.md).
 
-// Unnotified returns the closed sets that were not in a notification email, oldest first, and tells
-// whether some set is active (uploading or open). It skips the sets whose folder was deleted.
-func (s *Store) Unnotified() (sets []SetInfo, active bool) {
+// Unnotified returns the closed sets that were not in a notification email, oldest first, and
+// the number of active (uploading or open) sets. It skips the sets whose folder was deleted.
+func (s *Store) Unnotified() (sets []SetInfo, active int) {
 	for _, st := range s.allSets() {
 		st.mu.Lock()
 		if folderExists(st.dir) {
 			switch {
 			case s.state(st) != StateClosed:
-				active = true
+				active++
 			case st.meta.Notification == nil:
 				sets = append(sets, s.setInfo(st))
 			}

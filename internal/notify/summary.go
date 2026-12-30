@@ -14,7 +14,9 @@ import (
 
 // summaryData is the content of the notification email.
 type summaryData struct {
-	Sets     []store.SetInfo
+	Sets []store.SetInfo
+	// Active is the number of sets that are uploading or open. They are in a later email.
+	Active   int
 	Pages    *config.Pages
 	Location *time.Location
 	Usage    store.Usage
@@ -39,6 +41,9 @@ func (d *summaryData) format() (subject, text string) {
 	var b strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 	line("Upload sets in this email: %d. They are closed: they accept no more files.", len(d.Sets))
+	if d.Active > 0 {
+		line("Still uploading or open: %s. They will be in a later email.", plural(d.Active, "upload set", "upload sets"))
+	}
 	line("")
 	if d.FreeErr != nil {
 		line("Free disk space: unknown (%v)", d.FreeErr)

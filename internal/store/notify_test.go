@@ -30,15 +30,15 @@ func TestUnnotified(t *testing.T) {
 
 	sets, active := e.store.Unnotified()
 
-	if want := []string{closed, abandoned}; !slices.Equal(uploadIDs(sets), want) || !active {
-		t.Fatalf("got %v, active %v; want %v, active true", uploadIDs(sets), active, want)
+	if want := []string{closed, abandoned}; !slices.Equal(uploadIDs(sets), want) || active != 1 {
+		t.Fatalf("got %v, active %d; want %v, active 1", uploadIDs(sets), active, want)
 	}
 	if s := sets[1]; s.Page != "me" || s.Files[0].Status != StatusIncomplete || s.Files[0].Offset != 4 {
 		t.Errorf("abandoned set: got %+v", s)
 	}
 
 	e.now = e.now.Add(time.Hour)
-	if _, active := e.store.Unnotified(); active {
+	if _, active := e.store.Unnotified(); active != 0 {
 		t.Error("no set is active after the open set closes")
 	}
 }
@@ -76,8 +76,8 @@ func TestDeletedSetFolderIsSkipped(t *testing.T) {
 	}
 
 	sets, active := e.store.Unnotified()
-	if !slices.Equal(uploadIDs(sets), []string{kept}) || active {
-		t.Errorf("got %v, active %v; want only %s, not active", uploadIDs(sets), active, kept)
+	if !slices.Equal(uploadIDs(sets), []string{kept}) || active != 0 {
+		t.Errorf("got %v, active %d; want only %s, active 0", uploadIDs(sets), active, kept)
 	}
 	if err := e.store.MarkNotified([]string{deleted, kept}, e.now); err != nil {
 		t.Errorf("got %v, want no error for a deleted folder", err)
