@@ -20,6 +20,8 @@ import (
 	"github.com/luontola/upload-only/internal/store"
 	"github.com/luontola/upload-only/internal/webdriver"
 	"github.com/luontola/upload-only/web"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func browsers(t *testing.T) []webdriver.Browser {
@@ -29,9 +31,7 @@ func browsers(t *testing.T) []webdriver.Browser {
 	for _, b := range webdriver.Browsers {
 		if wanted != "" {
 			if slices.Contains(strings.Split(wanted, ","), b.Name) {
-				if !b.Available() {
-					t.Fatalf("%s is in E2E_BROWSERS, but %s is not on PATH", b.Name, b.Driver)
-				}
+				require.Truef(t, b.Available(), "%s is in E2E_BROWSERS, but %s is not on PATH", b.Name, b.Driver)
 				result = append(result, b)
 			}
 		} else if b.Available() {
@@ -63,9 +63,7 @@ const chunkSize = 64 * 1024
 func startApp(t *testing.T, opts appOptions) *testApp {
 	t.Helper()
 	pages, err := config.LoadPages("../config.example.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	app := &testApp{DataDir: t.TempDir()}
 	st, err := store.Open(store.Options{
 		Dir:                  app.DataDir,
@@ -74,9 +72,7 @@ func startApp(t *testing.T, opts appOptions) *testApp {
 		SetOpenDuration:      cmp.Or(opts.setOpenDuration, time.Hour),
 		IncompleteSetTimeout: 6 * time.Hour,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	handler := web.NewHandler(web.Options{Pages: pages, Store: st})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		app.mu.Lock()
@@ -134,15 +130,11 @@ func eachBrowserWith(t *testing.T, opts appOptions, test func(t *testing.T, s *w
 			app := startApp(t, opts)
 
 			driver, err := webdriver.Start(b)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			t.Cleanup(driver.Stop)
 
 			session, err := driver.NewSession()
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			t.Cleanup(func() { _ = session.Quit() })
 
 			test(t, session, app)
@@ -152,31 +144,20 @@ func eachBrowserWith(t *testing.T, opts appOptions, test func(t *testing.T, s *w
 
 func TestSmoke(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
-		if err := s.Navigate(app.URL + "/"); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, s.Navigate(app.URL+"/"))
 
 		title, err := s.Title()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if title != "Upload Only" {
-			t.Errorf("title: got %q, want %q", title, "Upload Only")
-		}
+		require.NoError(t, err)
+		assert.Equal(t, "Upload Only", title)
 
 		// app.js (an ES module that imports htmx) has run
-		if err := s.WaitFor(`return document.documentElement.dataset.appReady === "true"`, 5*time.Second); err != nil {
-			t.Error(err)
-		}
+		assert.NoError(t, s.WaitFor(`return document.documentElement.dataset.appReady === "true"`, 5*time.Second))
 
 		// simple.css is applied
 		var accent string
-		if err := s.ExecuteScript(`return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()`, nil, &accent); err != nil {
-			t.Fatal(err)
-		}
-		if accent == "" {
-			t.Error("simple.css is not applied: --accent is not set")
-		}
+		err = s.ExecuteScript(`return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()`, nil, &accent)
+		require.NoError(t, err)
+		assert.NotEmpty(t, accent, "simple.css is not applied: --accent is not set")
 	})
 }
 
@@ -198,9 +179,7 @@ func pageContent(t *testing.T, s *webdriver.Session) string {
 			}
 		});
 		return clone.outerHTML;`, nil, &page)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	assertHiddenElementsAreNotShown(t, s)
 	return htmltest.Visualize(page)
 }
@@ -214,21 +193,15 @@ func assertHiddenElementsAreNotShown(t *testing.T, s *webdriver.Session) {
 	err := s.ExecuteScript(`return [...document.querySelectorAll("[hidden]")]
 		.filter(e => getComputedStyle(e).display !== "none")
 		.map(e => e.outerHTML.slice(0, 100))`, nil, &shown)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(shown) > 0 {
-		t.Errorf("elements with the hidden attribute are shown: %q", shown)
-	}
+	require.NoError(t, err)
+	assert.Empty(t, shown, "elements with the hidden attribute are shown")
 }
 
 const footer = "Powered by Upload Only"
 
 func TestFrontPageLinksToUploadPages(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
-		if err := s.Navigate(app.URL + "/"); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, s.Navigate(app.URL+"/"))
 
 		got := pageContent(t, s)
 		want := htmltest.NormalizeWhitespace("Upload Only " +
@@ -238,27 +211,15 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			"* Upload to Me " +
 			"* Upload to TDD MOOC " +
 			footer)
-		if got != want {
-			t.Errorf("front page\ngot  %q\nwant %q", got, want)
-		}
+		assert.Equal(t, want, got, "front page")
 
 		link, err := s.FindElement(`#pages a[href="/tdd"]`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := link.Click(); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.WaitFor(`return document.title === "Upload to TDD MOOC"`, 5*time.Second); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
+		require.NoError(t, link.Click())
+		require.NoError(t, s.WaitFor(`return document.title === "Upload to TDD MOOC"`, 5*time.Second))
 		field, err := s.FindElement("[name=studentNumber]")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := field.SendKeys("12345"); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
+		require.NoError(t, field.SendKeys("12345"))
 
 		got = pageContent(t, s)
 		want = htmltest.NormalizeWhitespace("Upload to TDD MOOC " +
@@ -270,8 +231,6 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			"Drop files here, or select them: Add files " +
 			"Upload another set of files " +
 			footer)
-		if got != want {
-			t.Errorf("upload page\ngot  %q\nwant %q", got, want)
-		}
+		assert.Equal(t, want, got, "upload page")
 	})
 }

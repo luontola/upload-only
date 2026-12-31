@@ -18,6 +18,8 @@ import (
 	"github.com/luontola/upload-only/internal/htmltest"
 	"github.com/luontola/upload-only/internal/store"
 	"github.com/luontola/upload-only/internal/webdriver"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const timeout = 20 * time.Second
@@ -26,20 +28,14 @@ const timeout = 20 * time.Second
 
 func navigate(t *testing.T, s *webdriver.Session, url string) {
 	t.Helper()
-	if err := s.Navigate(url); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.WaitFor(`return document.documentElement.dataset.appReady === "true"`, 5*time.Second); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, s.Navigate(url))
+	require.NoError(t, s.WaitFor(`return document.documentElement.dataset.appReady === "true"`, 5*time.Second))
 }
 
 func find(t *testing.T, s *webdriver.Session, css string) *webdriver.Element {
 	t.Helper()
 	e, err := s.FindElement(css)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return e
 }
 
@@ -47,7 +43,8 @@ func find(t *testing.T, s *webdriver.Session, css string) *webdriver.Element {
 func click(t *testing.T, s *webdriver.Session, css string) {
 	t.Helper()
 	if err := find(t, s, css).Click(); err != nil {
-		t.Fatalf("click %s: %v\n%s", css, err, describeElement(t, s, css))
+		// describeElement runs a script, so call it only after a failure
+		require.NoError(t, err, "click %s\n%s", css, describeElement(t, s, css))
 	}
 }
 
@@ -72,9 +69,7 @@ func describeElement(t *testing.T, s *webdriver.Session, css string) string {
 
 func typeText(t *testing.T, s *webdriver.Session, css, text string) {
 	t.Helper()
-	if err := find(t, s, css).SendKeys(text); err != nil {
-		t.Fatalf("type into %s: %v", css, err)
-	}
+	require.NoError(t, find(t, s, css).SendKeys(text), "type into %s", css)
 }
 
 // card returns the CSS selector of the n:th upload set card (1 = the first).
@@ -91,9 +86,7 @@ func selectFiles(t *testing.T, s *webdriver.Session, card string, paths ...strin
 func script[T any](t *testing.T, s *webdriver.Session, js string, args ...any) T {
 	t.Helper()
 	var result T
-	if err := s.ExecuteScript(js, args, &result); err != nil {
-		t.Fatalf("script %q: %v", js, err)
-	}
+	require.NoError(t, s.ExecuteScript(js, args, &result), "script %q", js)
 	return result
 }
 
@@ -107,7 +100,7 @@ func eventually[T comparable](t *testing.T, what string, get func() T, want T) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("%s\ngot  %v\nwant %v", what, got, want)
+			require.Equal(t, want, got, what)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -138,19 +131,13 @@ func isShown(t *testing.T, s *webdriver.Session, css string) bool {
 func testFile(t *testing.T, name string, size int) (path string, content []byte) {
 	t.Helper()
 	dir, err := filepath.Abs(filepath.Join("..", "tmp", "e2e", strings.ReplaceAll(t.Name(), "/", "_")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
 	content = make([]byte, size)
 	r := rand.NewChaCha8([32]byte([]byte(fmt.Sprintf("%-32s", name))))
 	_, _ = r.Read(content)
 	path = filepath.Join(dir, name)
-	if err := os.WriteFile(path, content, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(path, content, 0o644))
 	return path, content
 }
 
@@ -163,9 +150,7 @@ func md5hex(data []byte) string {
 func uploadIDs(t *testing.T, app *testApp) []string {
 	t.Helper()
 	entries, err := os.ReadDir(app.DataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var ids []string
 	for _, e := range entries {
 		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
@@ -179,25 +164,18 @@ func uploadIDs(t *testing.T, app *testApp) []string {
 func readMeta(t *testing.T, app *testApp, uploadID string) store.Meta {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(app.DataDir, uploadID, "meta.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var m store.Meta
-	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal(data, &m))
 	return m
 }
 
 func assertUploadedFile(t *testing.T, app *testApp, uploadID, name string, want []byte) {
 	t.Helper()
 	got, err := os.ReadFile(filepath.Join(app.DataDir, uploadID, name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if md5hex(got) != md5hex(want) {
-		t.Errorf("%s: the uploaded file is different (%d bytes, want %d)", name, len(got), len(want))
-	}
+	require.NoError(t, err)
+	// compare the MD5s, so that a failure does not print the whole file
+	assert.Equal(t, md5hex(want), md5hex(got), "%s: the uploaded file is different (%d bytes, want %d)", name, len(got), len(want))
 }
 
 func hasFocus(t *testing.T, s *webdriver.Session, selector string) bool {
@@ -215,48 +193,37 @@ func TestUploadFiles(t *testing.T) {
 		navigate(t, s, app.URL+"/me")
 		c := card(1)
 
-		if isShown(t, s, c+" .upload-button") {
-			t.Error("the Start uploading button is shown before any files are added")
-		}
+		assert.False(t, isShown(t, s, c+" .upload-button"), "the Start uploading button is shown before any files are added")
 		// A click on "Add files" is a click on the file input, which opens the browser's file dialog.
-		if got := script[string](t, s, `const r = document.querySelector(arguments[0]).getBoundingClientRect();
-			return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML`, c+" .add-files"); got != `<input type="file" multiple="">` {
-			t.Errorf("the element at the center of Add files: got %s", got)
-		}
+		atCenter := script[string](t, s, `const r = document.querySelector(arguments[0]).getBoundingClientRect();
+			return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML`, c+" .add-files")
+		assert.Equal(t, `<input type="file" multiple="">`, atCenter, "the element at the center of Add files")
 		selectFiles(t, s, c, pathA, pathB)
 		selectFiles(t, s, c, pathC)
-		if got := fileStatuses(t, s, c); got != "a.bin: Ready|b.bin: Ready|c.bin: Ready" {
-			t.Errorf("files: got %q", got)
-		}
-		if !hasFocus(t, s, c+" .upload-button") {
-			t.Error("the Start uploading button does not have the focus after adding files")
-		}
+		assert.Equal(t, "a.bin: Ready|b.bin: Ready|c.bin: Ready", fileStatuses(t, s, c))
+		assert.True(t, hasFocus(t, s, c+" .upload-button"), "the Start uploading button does not have the focus after adding files")
 		click(t, s, c+" .file:nth-child(3) .cancel") // Remove c.bin
 
 		// the browser's form validation shows the required field that is not filled
 		click(t, s, c+" .upload-button")
-		if !hasFocus(t, s, c+" [name=name]") {
-			t.Error("the empty required field does not have the focus after Start uploading")
-		}
-		if got := app.Requests(); slices.ContainsFunc(got, func(r string) bool { return strings.HasPrefix(r, "POST ") }) {
-			t.Errorf("the set must not be made before the required fields are filled: got %q", got)
-		}
+		assert.True(t, hasFocus(t, s, c+" [name=name]"), "the empty required field does not have the focus after Start uploading")
+		requests := app.Requests()
+		assert.False(t, slices.ContainsFunc(requests, func(r string) bool { return strings.HasPrefix(r, "POST ") }),
+			"the set must not be made before the required fields are filled: got %q", requests)
 		typeText(t, s, c+" [name=name]", "John Doe")
 
 		click(t, s, c+" .upload-button")
 
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete|b.bin: Complete")
 		ids := uploadIDs(t, app)
-		if len(ids) != 1 {
-			t.Fatalf("upload sets: got %v", ids)
-		}
+		require.Len(t, ids, 1, "upload sets")
 		id := ids[0]
 		assertUploadedFile(t, app, id, "a.bin", contentA)
 		assertUploadedFile(t, app, id, "b.bin", contentB)
 		m := readMeta(t, app, id)
-		if m.Form["name"] != "John Doe" || m.Form["comments"] != "" || len(m.Files) != 2 {
-			t.Errorf("meta.json: got form %v and %d files", m.Form, len(m.Files))
-		}
+		assert.Equal(t, "John Doe", m.Form["name"], "meta.json form")
+		assert.Empty(t, m.Form["comments"], "meta.json form")
+		assert.Len(t, m.Files, 2, "meta.json files")
 
 		want := htmltest.NormalizeWhitespace("Upload to Me " +
 			"# Upload to Me " +
@@ -276,9 +243,7 @@ func TestUploadFiles(t *testing.T) {
 
 		// the server renders the same page after a reload
 		navigate(t, s, app.URL+"/me")
-		if got := pageContent(t, s); got != want {
-			t.Errorf("page content after reload\ngot  %q\nwant %q", got, want)
-		}
+		assert.Equal(t, want, pageContent(t, s), "page content after reload")
 
 		// "Copy upload ID": reading the clipboard needs permissions, so record what is written to it.
 		script[any](t, s, `window.copied = []; navigator.clipboard.writeText = async text => { window.copied.push(text) }`)
@@ -286,12 +251,10 @@ func TestUploadFiles(t *testing.T) {
 		eventually(t, "copied text", func() string {
 			return strings.Join(script[[]string](t, s, `return window.copied`), "|")
 		}, "Upload ID: "+id)
-		if text, _ := find(t, s, c+" .copy-status").Text(); text != "Copied to clipboard" {
-			t.Errorf("copy status: got %q", text)
-		}
-		if text, _ := find(t, s, c+" button.copy").Text(); text != "Copy upload ID" {
-			t.Errorf("copy button: got %q", text)
-		}
+		text, _ := find(t, s, c+" .copy-status").Text()
+		assert.Equal(t, "Copied to clipboard", text, "copy status")
+		text, _ = find(t, s, c+" button.copy").Text()
+		assert.Equal(t, "Copy upload ID", text, "copy button")
 	})
 }
 
@@ -306,9 +269,7 @@ func TestUploadWithDragAndDrop(t *testing.T) {
 			dataTransfer.items.add(new File(["hello world"], "hello.txt", {lastModified: 1764590000000}));
 			document.querySelector(arguments[0] + " .drop-zone").dispatchEvent(
 				new DragEvent("drop", {dataTransfer, bubbles: true, cancelable: true}));`, c)
-		if !hasFocus(t, s, c+" .upload-button") {
-			t.Error("the Start uploading button does not have the focus after adding a file")
-		}
+		assert.True(t, hasFocus(t, s, c+" .upload-button"), "the Start uploading button does not have the focus after adding a file")
 		click(t, s, c+" .upload-button")
 
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "hello.txt: Complete")
@@ -334,8 +295,7 @@ func TestUploadContinuesAfterErrors(t *testing.T) {
 				// the response, browsers send the request again by themselves.)
 				_, _ = io.Copy(io.Discard, r.Body)
 				conn, buf, err := w.(http.Hijacker).Hijack()
-				if err != nil {
-					t.Error(err)
+				if !assert.NoError(t, err) { // not require: this runs in the server's goroutine
 					return false
 				}
 				_, _ = buf.WriteString("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{")
@@ -361,9 +321,7 @@ func TestUploadContinuesAfterErrors(t *testing.T) {
 				statusChecks++
 			}
 		}
-		if statusChecks != 2 {
-			t.Errorf("the client must ask for the offset after each error: got %d GETs in %q", statusChecks, app.Requests())
-		}
+		assert.Equal(t, 2, statusChecks, "the client must ask for the offset after each error: GETs in %q", app.Requests())
 	})
 }
 
@@ -408,9 +366,8 @@ func TestCancelUpload(t *testing.T) {
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Cancelled")
 		id := uploadIDs(t, app)[0]
 		eventually(t, "status in meta.json", func() string { return readMeta(t, app, id).Files[0].Status }, store.StatusCancelled)
-		if _, err := os.Stat(filepath.Join(app.DataDir, id, ".partial")); !os.IsNotExist(err) {
-			t.Errorf("the partial data was not deleted: %v", err)
-		}
+		_, err := os.Stat(filepath.Join(app.DataDir, id, ".partial"))
+		assert.ErrorIs(t, err, os.ErrNotExist, "the partial data was not deleted")
 	})
 }
 
@@ -430,17 +387,13 @@ func TestResumeAfterPageReload(t *testing.T) {
 		navigate(t, s, app.URL+"/me")
 		app.setIntercept(nil)
 
-		if got := fileStatuses(t, s, c); got != "movie.bin: Add this file again to continue the upload." {
-			t.Errorf("after reload: got %q", got)
-		}
-		if got := script[int](t, s, `return document.querySelectorAll(".upload-set").length`); got != 1 {
-			t.Errorf("after reload, the page must have only the card of the open set: got %d cards", got)
-		}
+		assert.Equal(t, "movie.bin: Add this file again to continue the upload.", fileStatuses(t, s, c), "after reload")
+		assert.Equal(t, 1, script[int](t, s, `return document.querySelectorAll(".upload-set").length`),
+			"after reload, the page must have only the card of the open set")
 		before := len(app.Requests())
 		selectFiles(t, s, c, path)
-		if got := fileStatuses(t, s, c); got != "movie.bin: Add this file again to continue the upload.|movie.bin: Ready" {
-			t.Errorf("after adding the file again: got %q", got)
-		}
+		assert.Equal(t, "movie.bin: Add this file again to continue the upload.|movie.bin: Ready", fileStatuses(t, s, c),
+			"after adding the file again")
 
 		click(t, s, c+" .upload-button")
 
@@ -453,12 +406,9 @@ func TestResumeAfterPageReload(t *testing.T) {
 				break
 			}
 		}
-		if want := fmt.Sprintf("PUT /api/sets/%s/files/0 %d", id, 2*chunkSize); firstPut != want {
-			t.Errorf("the upload did not continue from the offset: got %q, want %q", firstPut, want)
-		}
-		if got := len(uploadIDs(t, app)); got != 1 {
-			t.Errorf("upload sets: got %d, want 1", got)
-		}
+		assert.Equal(t, fmt.Sprintf("PUT /api/sets/%s/files/0 %d", id, 2*chunkSize), firstPut,
+			"the upload did not continue from the offset")
+		assert.Len(t, uploadIDs(t, app), 1, "upload sets")
 	})
 }
 
@@ -476,9 +426,8 @@ func TestUploadAnotherSet(t *testing.T) {
 		click(t, s, "#add-set")
 
 		eventually(t, "card 2 is added", func() bool { return isShown(t, s, card(2)+" .drop-zone") }, true)
-		if got := script[string](t, s, `return document.querySelector(arguments[0]).value`, card(2)+" [name=name]"); got != "John" {
-			t.Errorf("the new card must have the form values of the newest set: got %q", got)
-		}
+		assert.Equal(t, "John", script[string](t, s, `return document.querySelector(arguments[0]).value`, card(2)+" [name=name]"),
+			"the new card must have the form values of the newest set")
 		script[any](t, s, `document.querySelector(arguments[0]).value = ""`, card(2)+" [name=name]")
 		typeText(t, s, card(2)+" [name=name]", "Jane")
 		selectFiles(t, s, card(2), pathB)
@@ -486,42 +435,28 @@ func TestUploadAnotherSet(t *testing.T) {
 		eventually(t, "card 2", func() string { return fileStatuses(t, s, card(2)) }, "second.bin: Complete")
 
 		// the first set is still open, so it accepts more files
-		if isShown(t, s, card(1)+" .upload-button") {
-			t.Error("card 1 shows the Start uploading button before files are added")
-		}
+		assert.False(t, isShown(t, s, card(1)+" .upload-button"), "card 1 shows the Start uploading button before files are added")
 		before := len(app.Requests())
 		selectFiles(t, s, card(1), pathC)
-		if got := fileStatuses(t, s, card(1)); got != "first.bin: Complete|third.bin: Ready" {
-			t.Errorf("card 1 after adding a file: got %q", got)
-		}
-		if !isShown(t, s, card(1)+" .pending-files h3") {
-			t.Error("card 1 does not show the Draft heading after adding a file")
-		}
-		if !hasFocus(t, s, card(1)+" .upload-button") {
-			t.Error("the Start uploading button of card 1 does not have the focus after adding a file")
-		}
-		if got := app.Requests()[before:]; slices.ContainsFunc(got, func(r string) bool { return strings.HasPrefix(r, "POST ") }) {
-			t.Errorf("the file must not be added to the set before the user clicks Start uploading: got %q", got)
-		}
+		assert.Equal(t, "first.bin: Complete|third.bin: Ready", fileStatuses(t, s, card(1)), "card 1 after adding a file")
+		assert.True(t, isShown(t, s, card(1)+" .pending-files h3"), "card 1 does not show the Draft heading after adding a file")
+		assert.True(t, hasFocus(t, s, card(1)+" .upload-button"),
+			"the Start uploading button of card 1 does not have the focus after adding a file")
+		requests := app.Requests()[before:]
+		assert.False(t, slices.ContainsFunc(requests, func(r string) bool { return strings.HasPrefix(r, "POST ") }),
+			"the file must not be added to the set before the user clicks Start uploading: got %q", requests)
 		click(t, s, card(1)+" .upload-button")
 		eventually(t, "card 1", func() string { return fileStatuses(t, s, card(1)) }, "first.bin: Complete|third.bin: Complete")
-		if isShown(t, s, card(1)+" .upload-button") {
-			t.Error("card 1 shows the Start uploading button after the upload")
-		}
-		if isShown(t, s, card(1)+" .pending-files h3") {
-			t.Error("card 1 shows the Draft heading after the upload")
-		}
-		if got := fileStatuses(t, s, card(2)); got != "second.bin: Complete" {
-			t.Errorf("card 2: got %q", got)
-		}
+		assert.False(t, isShown(t, s, card(1)+" .upload-button"), "card 1 shows the Start uploading button after the upload")
+		assert.False(t, isShown(t, s, card(1)+" .pending-files h3"), "card 1 shows the Draft heading after the upload")
+		assert.Equal(t, "second.bin: Complete", fileStatuses(t, s, card(2)), "card 2")
 
 		// both sets can be made in the same second, so find them by name, not by time
 		ids := uploadIDs(t, app)
 		johns := slices.IndexFunc(ids, func(id string) bool { return strings.Contains(id, "_John_") })
 		janes := slices.IndexFunc(ids, func(id string) bool { return strings.Contains(id, "_Jane_") })
-		if len(ids) != 2 || johns < 0 || janes < 0 {
-			t.Fatalf("upload sets: got %v", ids)
-		}
+		require.Len(t, ids, 2, "upload sets")
+		require.True(t, johns >= 0 && janes >= 0, "upload sets: got %v", ids)
 		assertUploadedFile(t, app, ids[johns], "first.bin", contentA)
 		assertUploadedFile(t, app, ids[johns], "third.bin", contentC)
 		assertUploadedFile(t, app, ids[janes], "second.bin", contentB)
@@ -560,9 +495,7 @@ func TestFilesAddedWhileTheSetIsMadeWaitForTheButton(t *testing.T) {
 		click(t, s, c+" .upload-button")
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete|b.bin: Complete")
 		ids := uploadIDs(t, app)
-		if len(ids) != 1 {
-			t.Fatalf("upload sets: got %v", ids)
-		}
+		require.Len(t, ids, 1, "upload sets")
 		assertUploadedFile(t, app, ids[0], "a.bin", contentA)
 		assertUploadedFile(t, app, ids[0], "b.bin", contentB)
 	})
@@ -576,9 +509,7 @@ func TestFormatDuration(t *testing.T) {
 			return import(new URL("upload.js", src)).then(m =>
 				[0.2, 59, 60, 299.5, 300, 301, 359, 3599, 3600, 7260, -1, Infinity].map(m.formatDuration));`)
 		want := []string{"1 s", "59 s", "1 min 0 s", "5 min 0 s", "5 min 0 s", "5 min", "5 min", "59 min", "1 h 0 min", "2 h 1 min", "", ""}
-		if !slices.Equal(got, want) {
-			t.Errorf("got  %q\nwant %q", got, want)
-		}
+		assert.Equal(t, want, got)
 	})
 }
 
@@ -595,9 +526,7 @@ func TestMeasureSpeed(t *testing.T) {
 					.map(([loaded, now]) => String(m.measureSpeed(samples, loaded, now)));
 			});`)
 		want := []string{"null", "1000", "1500", "null", "2000", "2000"}
-		if !slices.Equal(got, want) {
-			t.Errorf("got  %q\nwant %q", got, want)
-		}
+		assert.Equal(t, want, got)
 	})
 }
 
@@ -644,10 +573,9 @@ func TestRefreshKeepsTheLiveElements(t *testing.T) {
 		close(releaseSmall)
 
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Uploading|small.bin: Complete")
-		if got := script[[]bool](t, s, `return [...document.querySelectorAll(arguments[0])].map(e => e.marked === true)`,
-			big+" [hx-morph-skip]"); !slices.Equal(got, []bool{true, true, true, true}) {
-			t.Errorf("the refresh replaced the live elements: got %v", got)
-		}
+		marked := script[[]bool](t, s, `return [...document.querySelectorAll(arguments[0])].map(e => e.marked === true)`,
+			big+" [hx-morph-skip]")
+		assert.Equal(t, []bool{true, true, true, true}, marked, "the refresh replaced the live elements")
 		click(t, s, big+" .cancel")
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Cancelled|small.bin: Complete")
 	})
@@ -662,9 +590,7 @@ func TestDropZoneIsHiddenWhenTheSetCloses(t *testing.T) {
 		selectFiles(t, s, c, path)
 		click(t, s, c+" .upload-button")
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "a.bin: Complete")
-		if !isShown(t, s, c+" .drop-zone") {
-			t.Fatal("the drop zone is hidden while the set is open")
-		}
+		require.True(t, isShown(t, s, c+" .drop-zone"), "the drop zone is hidden while the set is open")
 
 		eventually(t, "drop zone shown", func() bool { return isShown(t, s, c+" .drop-zone") }, false)
 
