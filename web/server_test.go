@@ -126,6 +126,15 @@ func TestUploadPage(t *testing.T) {
 	}
 }
 
+func TestOnlyUnlistedPagesAreNotIndexed(t *testing.T) {
+	const noindex = `<meta name="robots" content="noindex">`
+	for path, want := range map[string]bool{"/": false, "/me": false, "/secret": true} {
+		if got := strings.Contains(get(t, path).Body.String(), noindex); got != want {
+			t.Errorf("%s: has %s: got %v, want %v", path, noindex, got, want)
+		}
+	}
+}
+
 func TestUploadPageFormControls(t *testing.T) {
 	got := formControls(t, get(t, "/me").Body.String())
 

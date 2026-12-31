@@ -7,12 +7,16 @@ import (
 )
 
 // layout is the page around the content. The tagline is shown below the title, if it is not empty.
-templ layout(title, tagline string) {
+// If noindex is true, the page asks search engines not to index it.
+templ layout(title, tagline string, noindex bool) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			if noindex {
+				<meta name="robots" content="noindex"/>
+			}
 			<title>{ title }</title>
 			<link rel="stylesheet" href={ AssetsPath() + "vendor/simple.css" }/>
 			<link rel="stylesheet" href={ AssetsPath() + "app.css" }/>
@@ -36,7 +40,7 @@ templ layout(title, tagline string) {
 }
 
 templ HomePage(pages []config.Page) {
-	@layout("Upload Only", "Web app for uploading large files. There is no download.") {
+	@layout("Upload Only", "Web app for uploading large files. There is no download.", false) {
 		if len(pages) > 0 {
 			<h2>Upload pages</h2>
 			<ul id="pages">
@@ -49,7 +53,7 @@ templ HomePage(pages []config.Page) {
 }
 
 templ UploadPage(view uploadView) {
-	@layout(view.Page.Title, "") {
+	@layout(view.Page.Title, "", view.Page.Unlisted) {
 		<div id="upload-sets" data-page={ view.Page.Path }>
 			for _, set := range view.Sets {
 				@setCard(set)
@@ -250,7 +254,7 @@ templ dropZone(class, text string) {
 }
 
 templ NotFoundPage() {
-	@layout("Page not found", "") {
+	@layout("Page not found", "", false) {
 		<p>There is no page at this address. Go to the <a href="/">front page</a>.</p>
 	}
 }
