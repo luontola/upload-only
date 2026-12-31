@@ -21,6 +21,11 @@ When `devcontainer.json` changes, devvm makes the VM again with `devvm update`. 
 home folder and the project folder, but loses everything else, such as the e2e browsers: run
 `./scripts/setup-vm.sh` again afterwards.
 
+## Environment variables
+
+devvm sets the variables in `containerEnv` of `.devcontainer/devcontainer.json` in all shells of
+the VM. After you change them, run `devvm update`.
+
 ## Allow the browser download hosts
 
 New VMs use the `allowlist` network tier. On the host, allow the hosts that
