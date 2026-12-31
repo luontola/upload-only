@@ -3,6 +3,7 @@ package htmltest
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )
@@ -17,9 +18,7 @@ func run(t *testing.T, tests []testCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Visualize(tt.input); got != tt.want {
-				t.Errorf("Visualize(%q)\ngot  %q\nwant %q", tt.input, got, tt.want)
-			}
+			assert.Equal(t, tt.want, Visualize(tt.input), "Visualize(%q)", tt.input)
 		})
 	}
 }
@@ -136,14 +135,10 @@ func TestWorksForFullDocuments(t *testing.T) {
 func TestWorksForNodes(t *testing.T) {
 	p := &html.Node{Type: html.ElementNode, Data: "p", DataAtom: atom.P}
 	p.AppendChild(&html.Node{Type: html.TextNode, Data: "foo"})
-	if got := VisualizeNode(p); got != "foo" {
-		t.Errorf("got %q, want %q", got, "foo")
-	}
+	assert.Equal(t, "foo", VisualizeNode(p))
 
 	p.Attr = append(p.Attr, html.Attribute{Key: "data-test-icon", Val: "🟢"})
-	if got := VisualizeNode(p); got != "🟢 foo" {
-		t.Errorf("uses the element's attributes: got %q, want %q", got, "🟢 foo")
-	}
+	assert.Equal(t, "🟢 foo", VisualizeNode(p), "uses the element's attributes")
 }
 
 // Custom visualizations that are not in the original html-utils
