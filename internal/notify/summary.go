@@ -152,7 +152,8 @@ func fileStatus(f store.FileInfo) string {
 	case store.StatusComplete:
 		return fmt.Sprintf("%s, complete, MD5 %s", bytesize.Format(f.Size), f.MD5)
 	case store.StatusCancelled:
-		return fmt.Sprintf("%s, cancelled", bytesize.Format(f.Size))
+		// The app deletes the data of a cancelled file.
+		return fmt.Sprintf("%s, cancelled", bytesize.FormatOf(0, f.Size))
 	default:
 		return fmt.Sprintf("%s uploaded, incomplete", bytesize.FormatOf(f.Offset, f.Size))
 	}

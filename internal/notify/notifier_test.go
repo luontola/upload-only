@@ -322,7 +322,7 @@ Files: 3, 20 B
   4 / 8 B uploaded, incomplete
   Original name: notes:1.txt
 - big.bin
-  8 B, cancelled
+  0 / 8 B, cancelled
 
 
 Upload ID: %s
@@ -380,9 +380,9 @@ Page: Upload to Me (/me)
 Created: 2026-12-01 06:00:00
 Files: 3, 0 B
 - f0
-  0 B, cancelled
+  0 / 0 B, cancelled
 - f1
-  0 B, cancelled
+  0 / 0 B, cancelled
 - ...and 1 more file. See the meta.json file in the upload set's folder.
 
 
@@ -391,7 +391,7 @@ Page: Upload to Me (/me)
 Created: 2026-12-01 06:00:00
 Files: 1, 0 B
 - f0
-  0 B, cancelled
+  0 / 0 B, cancelled
 
 
 Not shown, because the email would be too large: 2 upload sets. See the meta.json file in each upload set's folder.
