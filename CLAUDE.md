@@ -10,8 +10,11 @@ Go + templ + htmx 4 web app for uploading multi-gigabyte files.
 
 ## Rules
 
-- Go dependencies: the standard library, templ, and `golang.org/x/net/html` (only in tests).
-  Ask before you add any other Go module.
+- Go dependencies: the standard library, templ, and in tests only `golang.org/x/net/html` and
+  testify (`assert` and `require`; no `suite` or `mock`). Ask before you add any other Go module.
+- Test assertions: use `require` for setup and preconditions (the test cannot continue after it
+  fails), and `assert` for the checks. The argument order is `(t, want, got)`. Do not call
+  `require` in a goroutine that the test started.
 - No npm, no JS build tools. Minimal vanilla JS, as ES modules in `web/static/`. JS/CSS
   dependencies are vendored with `scripts/vendor.sh` (pinned version + SHA-256), not minified.
 - Keep memory use low: stream request bodies to disk with `io.Copy`. Never use
