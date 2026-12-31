@@ -151,6 +151,7 @@ and its network is limited to an allowlist. Logins and tokens stay on the host; 
 cp config.example.json config.json   # once: the page config (upload pages and their form fields)
 go generate ./...            # generate the templ code
 go run .                     # start the server at http://localhost:8080 (data in ./tmp/data)
+./scripts/dev-server.sh      # the same, but restart it when a file changes; see http://localhost:7331
 go test ./...                # unit tests
 
 ./scripts/vendor.sh          # download the vendored JS/CSS again (after a version change)
