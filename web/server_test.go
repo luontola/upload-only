@@ -82,7 +82,8 @@ func TestHomePageListsThePages(t *testing.T) {
 	}
 }
 
-func TestHomePageWithoutListedPages(t *testing.T) {
+func getHomePageWithoutListedPages(t *testing.T) string {
+	t.Helper()
 	pages, err := config.ParsePages([]byte(`{"pages": [{"path": "secret", "title": "Secret", "unlisted": true}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -91,14 +92,24 @@ func TestHomePageWithoutListedPages(t *testing.T) {
 	opts.Pages = pages
 	rec := httptest.NewRecorder()
 	NewHandler(opts).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	return rec.Body.String()
+}
 
-	got := htmltest.Visualize(rec.Body.String())
+func TestHomePageWithoutListedPages(t *testing.T) {
+	got := htmltest.Visualize(getHomePageWithoutListedPages(t))
 	want := htmltest.NormalizeWhitespace("Upload Only " +
 		"# Upload Only " +
 		"Web app for uploading large files. There is no download. " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)
+	}
+}
+
+// The CSS selector main:empty hides the footer's border. It does not match if there is whitespace.
+func TestEmptyMainHasNoWhitespace(t *testing.T) {
+	if body := getHomePageWithoutListedPages(t); !strings.Contains(body, "<main></main>") {
+		t.Errorf("main is not empty:\n%s", body)
 	}
 }
 

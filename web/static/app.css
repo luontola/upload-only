@@ -15,6 +15,12 @@ body {
     grid-template-columns: 1fr min(50rem, 90%) 1fr;
 }
 
+/* No line between an empty main (e.g. a home page without links) and the footer. */
+body > main:empty + footer {
+    border-top: none;
+    margin-top: 0;
+}
+
 /* One font size for all text on the upload page, except the page title. */
 #upload-sets * {
     font-size: inherit !important;
