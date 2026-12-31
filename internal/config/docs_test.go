@@ -26,7 +26,7 @@ func TestReadmeDocumentsTheEnvironmentVariables(t *testing.T) {
 	readme := readReadmeEnv(t, "../../README.md")
 
 	read := map[string]bool{}
-	want, err := FromEnv(func(key string) string {
+	expected, err := FromEnv(func(key string) string {
 		read[key] = true
 		return dockerEnv[key]
 	})
@@ -50,9 +50,9 @@ func TestReadmeDocumentsTheEnvironmentVariables(t *testing.T) {
 		}
 		env := maps.Clone(dockerEnv)
 		env[name] = def
-		got, err := FromEnv(func(key string) string { return env[key] })
+		actual, err := FromEnv(func(key string) string { return env[key] })
 		if assert.NoError(t, err, "README.md: the default of %s is %q, which is invalid", name, def) {
-			assert.Equal(t, want, got, "README.md: the default of %s is %q, but it is not the default", name, def)
+			assert.Equal(t, expected, actual, "README.md: the default of %s is %q, but it is not the default", name, def)
 		}
 	}
 }

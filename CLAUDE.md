@@ -13,8 +13,9 @@ Go + templ + htmx 4 web app for uploading multi-gigabyte files.
 - Go dependencies: the standard library, templ, and in tests only `golang.org/x/net/html` and
   testify (`assert` and `require`; no `suite` or `mock`). Ask before you add any other Go module.
 - Test assertions: use `require` for setup and preconditions (the test cannot continue after it
-  fails), and `assert` for the checks. The argument order is `(t, want, got)`. Do not call
-  `require` in a goroutine that the test started.
+  fails), and `assert` for the checks. The argument order is `(t, expected, actual)`. Name the
+  variables `expected` and `actual`, not `want` and `got`. Do not call `require` in a goroutine
+  that the test started.
 - No npm, no JS build tools. Minimal vanilla JS, as ES modules in `web/static/`. JS/CSS
   dependencies are vendored with `scripts/vendor.sh` (pinned version + SHA-256), not minified.
 - Keep memory use low: stream request bodies to disk with `io.Copy`. Never use
@@ -23,7 +24,7 @@ Go + templ + htmx 4 web app for uploading multi-gigabyte files.
   ask the user to run `E2E_BROWSERS=safari go test -count=1 ./e2e/` on the macOS host
   (the project folder is the same path there).
 - Page tests: compare the page content with one equality check of `htmltest.Visualize(html)`.
-  Write `want` like the page's visual structure: one string for each block, no indentation,
+  Write `expected` like the page's visual structure: one string for each block, no indentation,
   wrapped in `htmltest.NormalizeWhitespace(...)`. An occasional separate unit test for HTML
   attributes (which `Visualize` cannot show) is OK.
 - `.github/workflows/actions.lock` is made with `gh actions-lock` on the host (the VM has no `gh`

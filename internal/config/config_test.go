@@ -17,11 +17,11 @@ func TestFromEnvDefaults(t *testing.T) {
 	cfg, err := FromEnv(env(nil))
 	require.NoError(t, err)
 
-	got := fmt.Sprintf("%+v", *cfg)
-	want := "{ListenAddr::8080 DataDir:./tmp/data ConfigFile:./config.json MinFreeBytes:10000000000 " +
+	actual := fmt.Sprintf("%+v", *cfg)
+	expected := "{ListenAddr::8080 DataDir:./tmp/data ConfigFile:./config.json MinFreeBytes:10000000000 " +
 		"ChunkSize:16777216 MaxFilesPerSet:1000 TrustedProxies:[] SetOpenDuration:1h0m0s IncompleteSetTimeout:6h0m0s " +
 		"MailgunAPIBase:https://api.eu.mailgun.net MailgunDomain: MailgunAPIKey: NotifyFrom: NotifyTo: NotifyMinInterval:12h0m0s}"
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 	assert.False(t, cfg.NotifyEnabled(), "NotifyEnabled")
 }
 
@@ -45,12 +45,12 @@ func TestFromEnv(t *testing.T) {
 	}))
 	require.NoError(t, err)
 
-	got := fmt.Sprintf("%+v", *cfg)
-	want := "{ListenAddr:127.0.0.1:9000 DataDir:/data ConfigFile:/data/config.json MinFreeBytes:0 " +
+	actual := fmt.Sprintf("%+v", *cfg)
+	expected := "{ListenAddr:127.0.0.1:9000 DataDir:/data ConfigFile:/data/config.json MinFreeBytes:0 " +
 		"ChunkSize:1024 MaxFilesPerSet:50 TrustedProxies:[10.0.0.0/8 172.16.0.1/32] SetOpenDuration:30m0s IncompleteSetTimeout:1m30s " +
 		"MailgunAPIBase:https://api.mailgun.net MailgunDomain:mg.example.com MailgunAPIKey:(secret) " +
 		"NotifyFrom:Upload Only <uploads@mg.example.com> NotifyTo:owner@example.com NotifyMinInterval:24h0m0s}"
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 	assert.True(t, cfg.NotifyEnabled(), "NotifyEnabled")
 	assert.Equal(t, "key-123", string(cfg.MailgunAPIKey), "API key")
 	assert.Equal(t, 90*time.Second, cfg.IncompleteSetTimeout, "IncompleteSetTimeout")
@@ -58,7 +58,7 @@ func TestFromEnv(t *testing.T) {
 
 func TestFromEnvErrors(t *testing.T) {
 	tests := []struct {
-		key, value, wantErr string
+		key, value, expectedErr string
 	}{
 		{"TRUSTED_PROXIES", "nope", "TRUSTED_PROXIES"},
 		{"MIN_FREE_BYTES", "10GB", `MIN_FREE_BYTES: "10GB" is not an integer >= 0`},
@@ -74,7 +74,7 @@ func TestFromEnvErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.key+"="+tt.value, func(t *testing.T) {
 			_, err := FromEnv(env(map[string]string{tt.key: tt.value}))
-			assert.ErrorContains(t, err, tt.wantErr)
+			assert.ErrorContains(t, err, tt.expectedErr)
 		})
 	}
 }

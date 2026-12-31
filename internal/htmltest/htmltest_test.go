@@ -11,14 +11,14 @@ import (
 // Ported from https://github.com/luontola/html-utils (src/html-testing2.test.ts)
 
 type testCase struct {
-	name, input, want string
+	name, input, expected string
 }
 
 func run(t *testing.T, tests []testCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, Visualize(tt.input), "Visualize(%q)", tt.input)
+			assert.Equal(t, tt.expected, Visualize(tt.input), "Visualize(%q)", tt.input)
 		})
 	}
 }

@@ -23,8 +23,8 @@ func TestLogger(t *testing.T) {
 	now = now.Add(Interval)
 	l.Printf("message %d", 5)
 
-	want := "message 1\n" +
+	expected := "message 1\n" +
 		"message 4 (similar warnings not logged since the last one: 2)\n" +
 		"message 5\n"
-	assert.Equal(t, want, buf.String())
+	assert.Equal(t, expected, buf.String())
 }

@@ -23,7 +23,7 @@ func TestSameOrigin(t *testing.T) {
 
 	tests := []struct {
 		name, method, remoteAddr, proto, origin string
-		want                                    int
+		expected                                int
 	}{
 		{"GET without Origin", "GET", "", "", "", 200},
 		{"HEAD without Origin", "HEAD", "", "", "", 200},
@@ -59,7 +59,7 @@ func TestSameOrigin(t *testing.T) {
 
 			h.ServeHTTP(rec, r)
 
-			assert.Equal(t, tt.want, rec.Code)
+			assert.Equal(t, tt.expected, rec.Code)
 		})
 	}
 }
@@ -88,7 +88,7 @@ func TestForeignOriginIsLogged(t *testing.T) {
 		return `WARNING: request refused, Origin ` + quotedOrigin + ` is not "http://app:8080"` +
 			` (if this is your site, check the proxy's Host and X-Forwarded-Proto headers, and TRUSTED_PROXIES)` + "\n"
 	}
-	tests := []struct{ name, origin, want string }{
+	tests := []struct{ name, origin, expected string }{
 		{"another origin", "https://upload.example.com", line(`"https://upload.example.com"`)},
 		{"line break", "a\nb", line(`"a\nb"`)},
 		{"very long", strings.Repeat("x", 5000), line(`"` + strings.Repeat("x", maxLoggedOriginChars) + `"`)},
@@ -96,7 +96,7 @@ func TestForeignOriginIsLogged(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, post(tt.origin))
+			assert.Equal(t, tt.expected, post(tt.origin))
 		})
 	}
 }

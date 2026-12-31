@@ -117,9 +117,9 @@ func (a *apiTest) meta(uploadID string) store.Meta {
 	return m
 }
 
-func assertResponse(t *testing.T, resp apiResponse, wantCode int, wantBody string) {
+func assertResponse(t *testing.T, resp apiResponse, expectedCode int, expectedBody string) {
 	t.Helper()
-	assert.Equal(t, fmt.Sprintf("%d %s", wantCode, wantBody), fmt.Sprintf("%d %s", resp.code, resp.body))
+	assert.Equal(t, fmt.Sprintf("%d %s", expectedCode, expectedBody), fmt.Sprintf("%d %s", resp.code, resp.body))
 }
 
 func md5hex(s string) string {
@@ -154,8 +154,8 @@ func TestAPICreateSetSavesTheClientInformation(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &upload))
 
 	m := a.meta(upload.UploadID)
-	want := store.Client{IP: "192.0.2.1", UserAgent: "TestBrowser/1.0", AcceptLanguage: "fi-FI,fi;q=0.9", SessionHash: SessionHash(testSession)}
-	assert.Equal(t, want, m.Client)
+	expected := store.Client{IP: "192.0.2.1", UserAgent: "TestBrowser/1.0", AcceptLanguage: "fi-FI,fi;q=0.9", SessionHash: SessionHash(testSession)}
+	assert.Equal(t, expected, m.Client)
 	assert.Equal(t, "me", m.Page)
 	assert.Equal(t, map[string]string{"name": "John Doe", "comments": "Hi"}, m.Form)
 	require.NotEmpty(t, m.Files)
@@ -167,7 +167,7 @@ func TestAPICreateSetValidation(t *testing.T) {
 	long := strings.Repeat("a", 1001)
 	longEmoji := strings.Repeat("😀", 501) // 1002 UTF-16 code units, as the browser counts them
 	tests := []struct {
-		name, body, wantMessage string
+		name, body, expectedMessage string
 	}{
 		{"invalid JSON", `{`, `Invalid JSON: unexpected EOF`},
 		{"unknown JSON field", `{"page": "me", "x": 1}`, `Invalid JSON: json: unknown field \"x\"`},
@@ -183,7 +183,7 @@ func TestAPICreateSetValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resp := a.request("POST", "/api/sets", tt.body)
-			assertResponse(t, resp, 400, `{"error":"invalid","message":"`+tt.wantMessage+`"}`)
+			assertResponse(t, resp, 400, `{"error":"invalid","message":"`+tt.expectedMessage+`"}`)
 		})
 	}
 }

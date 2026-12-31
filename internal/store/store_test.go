@@ -109,24 +109,24 @@ func md5hex(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func assertOffsetError(t *testing.T, err error, want int64) {
+func assertOffsetError(t *testing.T, err error, expected int64) {
 	t.Helper()
 	var oe *OffsetError
 	require.ErrorAs(t, err, &oe)
-	assert.Equal(t, want, oe.Offset, "offset")
+	assert.Equal(t, expected, oe.Offset, "offset")
 }
 
 // Creating sets
 
 func TestOpenValidatesTheOptions(t *testing.T) {
 	_, err := Open(Options{MinFreeBytes: -1})
-	want := "store options: Dir is empty\n" +
+	expected := "store options: Dir is empty\n" +
 		"ChunkSize must be > 0, got 0\n" +
 		"MinFreeBytes must be >= 0, got -1\n" +
 		"MaxFiles must be > 0, got 0\n" +
 		"SetOpenDuration must be > 0, got 0s\n" +
 		"IncompleteSetTimeout must be > 0, got 0s"
-	assert.EqualError(t, err, want)
+	assert.EqualError(t, err, expected)
 }
 
 func TestCreateSet(t *testing.T) {
@@ -176,11 +176,11 @@ func TestCreateSetFileNames(t *testing.T) {
 		file("a.txt", 1), file("a.txt", 1), file("A.TXT", 1),
 		file("meta.json", 1), file("../.partial", 1), file("", 1))
 
-	var got []string
+	var actual []string
 	for _, f := range upload.Files {
-		got = append(got, f.Name)
+		actual = append(actual, f.Name)
 	}
-	assert.Equal(t, []string{"a.txt", "a (1).txt", "A (2).TXT", "meta (1).json", "partial", "file"}, got)
+	assert.Equal(t, []string{"a.txt", "a (1).txt", "A (2).TXT", "meta (1).json", "partial", "file"}, actual)
 	assert.Equal(t, "../.partial", e.meta(upload.UploadID).Files[4].OriginalName)
 }
 
@@ -615,12 +615,12 @@ func TestAddFilesResumesMatchingIncompleteFile(t *testing.T) {
 		[]NewFile{file("video.mp4", 10), file("video.mp4", 10), changed})
 	require.NoError(t, err)
 
-	want := []FileUpload{
+	expected := []FileUpload{
 		{ID: 0, Name: "video.mp4", Offset: 4}, // resumed
 		{ID: 2, Name: "video (1).mp4"},        // the incomplete file was resumed already
 		{ID: 3, Name: "video (2).mp4"},        // a different lastModified is a different file
 	}
-	assert.Equal(t, want, upload.Files)
+	assert.Equal(t, expected, upload.Files)
 	assert.Equal(t, int64(8), e.put(id, 0, 4, "4567").Offset, "continued upload")
 }
 

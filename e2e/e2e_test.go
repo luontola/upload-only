@@ -203,15 +203,15 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
 		require.NoError(t, s.Navigate(app.URL+"/"))
 
-		got := pageContent(t, s)
-		want := htmltest.NormalizeWhitespace("Upload Only " +
+		actual := pageContent(t, s)
+		expected := htmltest.NormalizeWhitespace("Upload Only " +
 			"# Upload Only " +
 			"Web app for uploading large files. There is no download. " +
 			"## Upload pages " +
 			"* Upload to Me " +
 			"* Upload to TDD MOOC " +
 			footer)
-		assert.Equal(t, want, got, "front page")
+		assert.Equal(t, expected, actual, "front page")
 
 		link, err := s.FindElement(`#pages a[href="/tdd"]`)
 		require.NoError(t, err)
@@ -221,8 +221,8 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, field.SendKeys("12345"))
 
-		got = pageContent(t, s)
-		want = htmltest.NormalizeWhitespace("Upload to TDD MOOC " +
+		actual = pageContent(t, s)
+		expected = htmltest.NormalizeWhitespace("Upload to TDD MOOC " +
 			"# Upload to TDD MOOC " +
 			"## Upload set 1 " +
 			"New " +
@@ -231,6 +231,6 @@ func TestFrontPageLinksToUploadPages(t *testing.T) {
 			"Drop files here, or select them: Add files " +
 			"Upload another set of files " +
 			footer)
-		assert.Equal(t, want, got, "upload page")
+		assert.Equal(t, expected, actual, "upload page")
 	})
 }

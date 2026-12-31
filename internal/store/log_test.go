@@ -9,16 +9,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// assertLog checks the log lines since the last call. In want, ID is the upload ID.
-func (e *env) assertLog(uploadID string, want ...string) {
+// assertLog checks the log lines since the last call. In expected, ID is the upload ID.
+func (e *env) assertLog(uploadID string, expected ...string) {
 	e.t.Helper()
-	got := strings.ReplaceAll(e.log.String(), uploadID, "ID")
+	actual := strings.ReplaceAll(e.log.String(), uploadID, "ID")
 	e.log.Reset()
-	wantText := ""
-	for _, line := range want {
-		wantText += line + "\n"
+	expectedText := ""
+	for _, line := range expected {
+		expectedText += line + "\n"
 	}
-	assert.Equal(e.t, wantText, got, "log")
+	assert.Equal(e.t, expectedText, actual, "log")
 }
 
 func TestLogUpload(t *testing.T) {

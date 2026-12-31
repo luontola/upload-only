@@ -21,11 +21,11 @@ func mustParse(t *testing.T, s string) Trusted {
 func TestParse(t *testing.T) {
 	trusted := mustParse(t, " 10.0.0.0/8, 192.168.1.5 ,,fd00::/8, ::ffff:172.16.0.1")
 
-	var got []string
+	var actual []string
 	for _, p := range trusted {
-		got = append(got, p.String())
+		actual = append(actual, p.String())
 	}
-	assert.Equal(t, "10.0.0.0/8 192.168.1.5/32 fd00::/8 172.16.0.1/32", strings.Join(got, " "))
+	assert.Equal(t, "10.0.0.0/8 192.168.1.5/32 fd00::/8 172.16.0.1/32", strings.Join(actual, " "))
 }
 
 func TestParseEmpty(t *testing.T) {
@@ -49,9 +49,9 @@ func request(remoteAddr string, headers ...string) *http.Request {
 func TestClientIP(t *testing.T) {
 	trusted := mustParse(t, "10.0.0.0/8, fd00::/8")
 	tests := []struct {
-		name string
-		r    *http.Request
-		want string
+		name     string
+		r        *http.Request
+		expected string
 	}{
 		{"direct client", request("203.0.113.1:1234"), "203.0.113.1"},
 		{"direct IPv6 client", request("[2001:db8::1]:1234"), "2001:db8::1"},
@@ -78,7 +78,7 @@ func TestClientIP(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, trusted.ClientIP(tt.r))
+			assert.Equal(t, tt.expected, trusted.ClientIP(tt.r))
 		})
 	}
 }
@@ -88,9 +88,9 @@ func TestIsHTTPSAndOrigin(t *testing.T) {
 	withTLS := request("203.0.113.1:1234")
 	withTLS.TLS = &tls.ConnectionState{}
 	tests := []struct {
-		name string
-		r    *http.Request
-		want bool
+		name     string
+		r        *http.Request
+		expected bool
 	}{
 		{"plain HTTP", request("203.0.113.1:1234"), false},
 		{"direct TLS", withTLS, true},
@@ -104,12 +104,12 @@ func TestIsHTTPSAndOrigin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.r.Host = "example.com"
-			assert.Equal(t, tt.want, trusted.IsHTTPS(tt.r), "IsHTTPS")
-			wantOrigin := "http://example.com"
-			if tt.want {
-				wantOrigin = "https://example.com"
+			assert.Equal(t, tt.expected, trusted.IsHTTPS(tt.r), "IsHTTPS")
+			expectedOrigin := "http://example.com"
+			if tt.expected {
+				expectedOrigin = "https://example.com"
 			}
-			assert.Equal(t, wantOrigin, trusted.Origin(tt.r), "Origin")
+			assert.Equal(t, expectedOrigin, trusted.Origin(tt.r), "Origin")
 		})
 	}
 }

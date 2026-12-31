@@ -108,8 +108,8 @@ func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 	forged.Header.Set("X-Forwarded-Proto", "https")
 
 	for name, tt := range map[string]struct {
-		r    *http.Request
-		want bool
+		r        *http.Request
+		expected bool
 	}{
 		"direct TLS":                  {direct, true},
 		"trusted proxy with https":    {proxied, true},
@@ -119,7 +119,7 @@ func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 			rec, _ := serveSession(t, tt.r)
 			c := sessionCookieOf(t, rec)
 			require.NotNil(t, c, "no session cookie")
-			assert.Equal(t, tt.want, c.Secure, "Secure")
+			assert.Equal(t, tt.expected, c.Secure, "Secure")
 		})
 	}
 }

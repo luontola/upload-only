@@ -29,12 +29,12 @@ func TestLoadPagesExample(t *testing.T) {
 
 func TestLoadPagesMissingFile(t *testing.T) {
 	_, err := LoadPages("no-such-file.json")
-	assert.ErrorContains(t, err, "no-such-file.json", "want an error that names the file")
+	assert.ErrorContains(t, err, "no-such-file.json", "expected an error that names the file")
 }
 
 func TestParsePagesErrors(t *testing.T) {
 	tests := []struct {
-		name, json, wantErr string
+		name, json, expectedErr string
 	}{
 		{"invalid JSON", `{`, "parse JSON"},
 		{"unknown key", `{"pages": [{"path": "a", "title": "A", "fieldz": []}]}`, `unknown field "fieldz"`},
@@ -67,7 +67,7 @@ func TestParsePagesErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := ParsePages([]byte(tt.json))
 			require.Error(t, err)
-			assert.ErrorContains(t, err, tt.wantErr)
+			assert.ErrorContains(t, err, tt.expectedErr)
 		})
 	}
 }
@@ -86,11 +86,11 @@ func TestListedPages(t *testing.T) {
 		{"path": "c", "title": "C", "unlisted": false}]}`))
 	require.NoError(t, err)
 
-	var got []string
+	var actual []string
 	for _, page := range pages.ListedPages() {
-		got = append(got, page.Path)
+		actual = append(actual, page.Path)
 	}
-	assert.Equal(t, []string{"a", "c"}, got, "listed pages")
+	assert.Equal(t, []string{"a", "c"}, actual, "listed pages")
 	page, ok := pages.Page("b")
 	assert.True(t, ok, "an unlisted page must still be found")
 	assert.True(t, page.Unlisted, "page b is listed")

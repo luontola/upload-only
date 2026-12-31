@@ -103,12 +103,12 @@ func TestDiskUsage(t *testing.T) {
 	u, err := e.store.DiskUsage()
 	require.NoError(t, err)
 
-	want := []SetUsage{
+	expected := []SetUsage{
 		{UploadID: complete, Bytes: metaSize(complete) + 4},
 		{UploadID: partial, Bytes: metaSize(partial) + 8 + 4 + partialStateSize(), PartialBytes: 4 + partialStateSize()},
 	}
-	slices.SortFunc(want, func(a, b SetUsage) int { return strings.Compare(a.UploadID, b.UploadID) })
-	assert.Equal(t, Usage{Sets: want, Total: want[0].Bytes + want[1].Bytes}, u)
+	slices.SortFunc(expected, func(a, b SetUsage) int { return strings.Compare(a.UploadID, b.UploadID) })
+	assert.Equal(t, Usage{Sets: expected, Total: expected[0].Bytes + expected[1].Bytes}, u)
 }
 
 func TestAppState(t *testing.T) {

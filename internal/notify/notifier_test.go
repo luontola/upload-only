@@ -131,13 +131,13 @@ func (e *env) check() []string {
 
 func TestNewValidatesTheOptions(t *testing.T) {
 	_, err := New(Options{})
-	want := "notify options: Store is nil\n" +
+	expected := "notify options: Store is nil\n" +
 		"Pages is nil\n" +
 		"Sender is nil\n" +
 		"From is empty\n" +
 		"To is empty\n" +
 		"MinInterval must be > 0, got 0s"
-	assert.EqualError(t, err, want)
+	assert.EqualError(t, err, expected)
 }
 
 func TestSendsWhenTheUploadsHaveStopped(t *testing.T) {
@@ -191,7 +191,7 @@ func TestRetriesAFailedSend(t *testing.T) {
 	e.at("07:00")
 	sent, err := e.notifier.Check(context.Background())
 	assert.False(t, sent, "sent")
-	assert.ErrorContains(t, err, "network error", "want the send error")
+	assert.ErrorContains(t, err, "network error", "expected the send error")
 	e.sender.err = nil
 	e.at("07:14")
 	assert.Nil(t, e.check(), "before 15 minutes: got an email")
@@ -213,7 +213,7 @@ func TestRestartRemembersTheLastEmail(t *testing.T) {
 
 	assert.Nil(t, e.check(), "after a restart, before 12 hours: got an email")
 	e.at("19:00")
-	assert.Equal(t, []string{second}, e.check(), "after 12 hours: want only the second set")
+	assert.Equal(t, []string{second}, e.check(), "after 12 hours: expected only the second set")
 }
 
 func TestEmailContent(t *testing.T) {
@@ -249,7 +249,7 @@ func TestEmailContent(t *testing.T) {
 	inEmail := bytesize.Format(size[complete] + size[other])
 	assert.Equal(t, "Upload Only: 2 new upload sets, "+inEmail, msg.Subject, "subject")
 	partial := usage.Sets[slices.IndexFunc(usage.Sets, func(u store.SetUsage) bool { return u.UploadID == complete })].PartialBytes
-	want := fmt.Sprintf(`Upload sets in this email: 2. They are closed: they accept no more files.
+	expected := fmt.Sprintf(`Upload sets in this email: 2. They are closed: they accept no more files.
 
 Free disk space: 123.4 GB
 All upload sets on disk: %s
@@ -285,7 +285,7 @@ Files: 1, 0 B
   0 B, complete, MD5 d41d8cd98f00b204e9800998ecf8427e
 `, bytesize.Format(usage.Total), inEmail, complete, bytesize.Format(partial),
 		complete, "eb62f6b9306db575c2d596b1279627a4", other)
-	assert.Equal(t, want, msg.Text, "text")
+	assert.Equal(t, expected, msg.Text, "text")
 }
 
 func TestEmailLimits(t *testing.T) {
@@ -308,7 +308,7 @@ func TestEmailLimits(t *testing.T) {
 
 	_, text := d.format()
 
-	want := `Upload sets in this email: 4. They are closed: they accept no more files.
+	expected := `Upload sets in this email: 4. They are closed: they accept no more files.
 
 Free disk space: 0 B
 All upload sets on disk: 0 B
@@ -340,7 +340,7 @@ Files: 0 complete, 0 B. 1 cancelled.
 
 Not shown, because the email would be too large: 2 upload sets. See the meta.json file in each upload set's folder.
 `
-	assert.Equal(t, want, text, "text")
+	assert.Equal(t, expected, text, "text")
 }
 
 func TestEmailWithTheLargestSetsIsSmall(t *testing.T) {

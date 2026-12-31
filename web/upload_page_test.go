@@ -54,8 +54,8 @@ func TestUploadPageWithOpenSet(t *testing.T) {
 
 	page := a.request("GET", "/me", "").body
 
-	got := htmltest.Visualize(page)
-	want := htmltest.NormalizeWhitespace("Upload to Me " +
+	actual := htmltest.Visualize(page)
+	expected := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
 		"## Upload set 1 " +
 		"Incomplete " +
@@ -70,16 +70,16 @@ func TestUploadPageWithOpenSet(t *testing.T) {
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
 		"Upload another set of files " +
 		footer)
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 
-	gotJSON, _ := setJSONOf(t, page, id)
-	wantJSON := `{"uploadId":"` + id + `","chunkSize":4,"form":{"comments":"Hi","name":"John Doe"},` +
+	actualJSON, _ := setJSONOf(t, page, id)
+	expectedJSON := `{"uploadId":"` + id + `","chunkSize":4,"form":{"comments":"Hi","name":"John Doe"},` +
 		`"closesInMs":21540000,"files":[` +
 		`{"id":0,"name":"video.mp4","size":10,"lastModified":1764590000000,"offset":4,"status":"uploading"},` +
 		`{"id":1,"name":"empty.txt","size":0,"lastModified":1764590000000,"offset":0,"status":"complete"}]}`
-	assert.Equal(t, wantJSON, gotJSON, "set state")
-	wantState := `{"page":"me","openDurationMs":3600000,"incompleteTimeoutMs":21600000}`
-	assert.Equal(t, wantState, uploadStateJSON(t, page), "upload state")
+	assert.Equal(t, expectedJSON, actualJSON, "set state")
+	expectedState := `{"page":"me","openDurationMs":3600000,"incompleteTimeoutMs":21600000}`
+	assert.Equal(t, expectedState, uploadStateJSON(t, page), "upload state")
 }
 
 // The elements that upload.js updates have hx-morph-skip, and ids that match only
@@ -90,7 +90,7 @@ func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
 
 	page := a.request("GET", "/me", "").body
 
-	for _, want := range []string{
+	for _, expected := range []string{
 		`<article class="upload-set" id="set-` + id + `" data-upload-id="` + id + `" data-set=`,
 		`<span class="badge incomplete" id="badge-` + id + `-incomplete" data-text="Incomplete" data-class="incomplete" hx-morph-skip>`,
 		`<li class="file live" id="file-` + id + `-0" data-file-id="0">`,
@@ -108,7 +108,7 @@ func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
 		`<p class="set-message" id="msg-` + id + `" role="status" hx-morph-skip hidden>`,
 		`<p class="set-actions" id="actions-` + id + `" hx-morph-skip hidden>`,
 	} {
-		assert.Contains(t, page, want)
+		assert.Contains(t, page, expected)
 	}
 }
 
@@ -120,8 +120,8 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 
 	page := a.request("GET", "/me", "").body
 
-	got := htmltest.Visualize(page)
-	want := htmltest.NormalizeWhitespace("Upload to Me " +
+	actual := htmltest.Visualize(page)
+	expected := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
 		"## Upload set 1 " +
 		"Incomplete " +
@@ -140,9 +140,9 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 	json, ok := setJSONOf(t, page, id)
-	assert.False(t, ok, "a closed set must have no state for upload.js: got %s", json)
+	assert.False(t, ok, "a closed set must have no state for upload.js: actual %s", json)
 }
 
 func TestSetCardFragment(t *testing.T) {
@@ -154,8 +154,8 @@ func TestSetCardFragment(t *testing.T) {
 
 	resp := a.request("GET", "/me/sets/"+first, "")
 
-	got := htmltest.Visualize(resp.body)
-	want := htmltest.NormalizeWhitespace("## Upload set 1 " +
+	actual := htmltest.Visualize(resp.body)
+	expected := htmltest.NormalizeWhitespace("## Upload set 1 " +
 		"Complete " +
 		"Upload ID: " + first + " Copy upload ID " +
 		"Your name John Doe " +
@@ -166,21 +166,21 @@ func TestSetCardFragment(t *testing.T) {
 		"Add more files to this set: Add files " +
 		"To check the MD5 of a file on your computer, use the command " +
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows).")
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 	assert.Contains(t, resp.body, `<li class="file cancelled" id="file-`+first+`-0"`, "the cancelled file has no class")
 	assert.Contains(t, resp.body, `data-copy="Upload ID: `+first+`"`, "no copy button")
 
 	resp = a.request("GET", "/me/sets/"+second, "")
 
-	got = htmltest.Visualize(resp.body)
-	want = htmltest.NormalizeWhitespace("## Upload set 2 " +
+	actual = htmltest.Visualize(resp.body)
+	expected = htmltest.NormalizeWhitespace("## Upload set 2 " +
 		"Incomplete " +
 		"Upload ID: " + second + " Copy upload ID " +
 		"Your name Jane " +
 		"* a.bin 0% Add this file again to continue the upload. Cancel 0.0 / 1.5 MB " +
 		"Total: 1 file 0% Incomplete 0.0 / 1.5 MB " +
 		"Add more files to this set: Add files")
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 func TestSetCardFragmentOfAnotherSession(t *testing.T) {
@@ -207,13 +207,13 @@ func TestNewSetFragment(t *testing.T) {
 
 	resp := a.request("GET", "/me/new-set?number=3", "")
 
-	got := htmltest.Visualize(resp.body)
-	want := htmltest.NormalizeWhitespace("## Upload set 3 " +
+	actual := htmltest.Visualize(resp.body)
+	expected := htmltest.NormalizeWhitespace("## Upload set 3 " +
 		"New " +
 		"Your name [Jane] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: Add files")
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 	assert.Contains(t, resp.body, `<article class="upload-set new-set" id="new-set-3">`)
 }
 
@@ -222,13 +222,13 @@ func TestNewSetFragmentWithoutSets(t *testing.T) {
 
 	resp := a.request("GET", "/me/new-set?number=1", "")
 
-	got := htmltest.Visualize(resp.body)
-	want := htmltest.NormalizeWhitespace("## Upload set 1 " +
+	actual := htmltest.Visualize(resp.body)
+	expected := htmltest.NormalizeWhitespace("## Upload set 1 " +
 		"New " +
 		"Your name [] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: Add files")
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 func TestNewSetFragmentWithInvalidNumber(t *testing.T) {

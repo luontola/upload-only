@@ -59,16 +59,16 @@ func TestHomePage(t *testing.T) {
 }
 
 func TestHomePageListsThePages(t *testing.T) {
-	got := htmltest.Visualize(get(t, "/").Body.String())
+	actual := htmltest.Visualize(get(t, "/").Body.String())
 
-	want := htmltest.NormalizeWhitespace("Upload Only " +
+	expected := htmltest.NormalizeWhitespace("Upload Only " +
 		"# Upload Only " +
 		"Web app for uploading large files. There is no download. " +
 		"## Upload pages " +
 		"* Upload to Me " +
 		"* Upload <Other> " +
 		footer)
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 func getHomePageWithoutListedPages(t *testing.T) string {
@@ -83,12 +83,12 @@ func getHomePageWithoutListedPages(t *testing.T) string {
 }
 
 func TestHomePageWithoutListedPages(t *testing.T) {
-	got := htmltest.Visualize(getHomePageWithoutListedPages(t))
-	want := htmltest.NormalizeWhitespace("Upload Only " +
+	actual := htmltest.Visualize(getHomePageWithoutListedPages(t))
+	expected := htmltest.NormalizeWhitespace("Upload Only " +
 		"# Upload Only " +
 		"Web app for uploading large files. There is no download. " +
 		footer)
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 // The CSS selector main:empty hides the footer's border. It does not match if there is whitespace.
@@ -101,8 +101,8 @@ func TestUploadPage(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), "Cache-Control")
-	got := htmltest.Visualize(rec.Body.String())
-	want := htmltest.NormalizeWhitespace("Upload to Me " +
+	actual := htmltest.Visualize(rec.Body.String())
+	expected := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
 		"## Upload set 1 " +
 		"New " +
@@ -111,20 +111,20 @@ func TestUploadPage(t *testing.T) {
 		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 func TestOnlyUnlistedPagesAreNotIndexed(t *testing.T) {
 	const noindex = `<meta name="robots" content="noindex">`
-	for path, want := range map[string]bool{"/": false, "/me": false, "/secret": true} {
-		assert.Equal(t, want, strings.Contains(get(t, path).Body.String(), noindex), "%s: has noindex", path)
+	for path, expected := range map[string]bool{"/": false, "/me": false, "/secret": true} {
+		assert.Equal(t, expected, strings.Contains(get(t, path).Body.String(), noindex), "%s: has noindex", path)
 	}
 }
 
 func TestUploadPageFormControls(t *testing.T) {
-	got := formControls(t, get(t, "/me").Body.String())
+	actual := formControls(t, get(t, "/me").Body.String())
 
-	want := []string{
+	expected := []string{
 		`<input type="text" name="name" maxlength="1000" required="" value="" data-1p-ignore="" data-lpignore="true" data-bwignore=""/>`,
 		`<textarea name="comments" maxlength="1000" data-1p-ignore="" data-lpignore="true" data-bwignore=""></textarea>`,
 		`<button type="submit" class="upload-button" disabled="">`,
@@ -132,7 +132,7 @@ func TestUploadPageFormControls(t *testing.T) {
 		`<button type="button" id="add-set">`,
 		`<button type="button" class="cancel">`, // in the template of a file card
 	}
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 // formControls returns the HTML of every form control in the page,
@@ -165,15 +165,15 @@ func TestUploadPageWithoutFields(t *testing.T) {
 	rec := get(t, "/other")
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	got := htmltest.Visualize(rec.Body.String())
-	want := htmltest.NormalizeWhitespace("Upload <Other> " +
+	actual := htmltest.Visualize(rec.Body.String())
+	expected := htmltest.NormalizeWhitespace("Upload <Other> " +
 		"# Upload <Other> " +
 		"## Upload set 1 " +
 		"New " +
 		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
-	assert.Equal(t, want, got)
+	assert.Equal(t, expected, actual)
 }
 
 func TestUnknownPageIsNotFound(t *testing.T) {
@@ -183,12 +183,12 @@ func TestUnknownPageIsNotFound(t *testing.T) {
 
 			assert.Equal(t, http.StatusNotFound, rec.Code)
 			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), "Cache-Control")
-			got := htmltest.Visualize(rec.Body.String())
-			want := htmltest.NormalizeWhitespace("Page not found " +
+			actual := htmltest.Visualize(rec.Body.String())
+			expected := htmltest.NormalizeWhitespace("Page not found " +
 				"# Page not found " +
 				"There is no page at this address. Go to the front page. " +
 				footer)
-			assert.Equal(t, want, got)
+			assert.Equal(t, expected, actual)
 		})
 	}
 }

@@ -10,7 +10,7 @@ import (
 
 func TestFileName(t *testing.T) {
 	tests := []struct {
-		name, input, want string
+		name, input, expected string
 	}{
 		{"plain", "video1.mp4", "video1.mp4"},
 		{"spaces and parentheses are kept", "my video (1).mp4", "my video (1).mp4"},
@@ -49,16 +49,16 @@ func TestFileName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := FileName(tt.input)
-			assert.Equal(t, tt.want, got, "FileName(%q)", tt.input)
-			assert.LessOrEqual(t, len(got), MaxBytes, "length in bytes")
+			actual := FileName(tt.input)
+			assert.Equal(t, tt.expected, actual, "FileName(%q)", tt.input)
+			assert.LessOrEqual(t, len(actual), MaxBytes, "length in bytes")
 		})
 	}
 }
 
 func TestFolderName(t *testing.T) {
 	tests := []struct {
-		name, input, want string
+		name, input, expected string
 	}{
 		{"plain", "luontola", "luontola"},
 		{"spaces become underscores", "John Doe", "John_Doe"},
@@ -73,16 +73,16 @@ func TestFolderName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, FolderName(tt.input), "FolderName(%q)", tt.input)
+			assert.Equal(t, tt.expected, FolderName(tt.input), "FolderName(%q)", tt.input)
 		})
 	}
 }
 
 func TestSetAdd(t *testing.T) {
 	s := NewSet("meta.json")
-	add := func(name, want string) {
+	add := func(name, expected string) {
 		t.Helper()
-		assert.Equal(t, want, s.Add(name), "Add(%q)", name)
+		assert.Equal(t, expected, s.Add(name), "Add(%q)", name)
 	}
 
 	add("a.txt", "a.txt")
@@ -103,16 +103,16 @@ func TestSetAddManySameNames(t *testing.T) {
 	// Each Add must not try all the used numbers again: then 20 000 names would take a minute.
 	s := NewSet()
 	start := time.Now()
-	var got string
+	var actual string
 	for range 20_000 {
-		got = s.Add("file")
+		actual = s.Add("file")
 	}
-	assert.Equal(t, "file (19999)", got, "last")
+	assert.Equal(t, "file (19999)", actual, "last")
 	assert.LessOrEqual(t, time.Since(start), 5*time.Second, "too slow")
 	// A number that was used by an explicit name is skipped.
 	s = NewSet("a (2).txt")
-	for _, want := range []string{"a.txt", "a (1).txt", "a (3).txt"} {
-		assert.Equal(t, want, s.Add("a.txt"))
+	for _, expected := range []string{"a.txt", "a (1).txt", "a (3).txt"} {
+		assert.Equal(t, expected, s.Add("a.txt"))
 	}
 }
 
@@ -121,9 +121,9 @@ func TestSetAddLongName(t *testing.T) {
 	long := strings.Repeat("a", 196) + ".txt"
 
 	assert.Equal(t, long, s.Add(long), "first")
-	got := s.Add(long)
-	assert.Equal(t, strings.Repeat("a", 192)+" (1).txt", got, "second")
-	assert.LessOrEqual(t, len(got), MaxBytes, "length in bytes")
+	actual := s.Add(long)
+	assert.Equal(t, strings.Repeat("a", 192)+" (1).txt", actual, "second")
+	assert.LessOrEqual(t, len(actual), MaxBytes, "length in bytes")
 }
 
 func TestSetHas(t *testing.T) {

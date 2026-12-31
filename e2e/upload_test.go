@@ -90,17 +90,17 @@ func script[T any](t *testing.T, s *webdriver.Session, js string, args ...any) T
 	return result
 }
 
-// eventually calls get until it returns want, or fails the test after the timeout.
-func eventually[T comparable](t *testing.T, what string, get func() T, want T) {
+// eventually calls get until it returns expected, or fails the test after the timeout.
+func eventually[T comparable](t *testing.T, what string, get func() T, expected T) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for {
-		got := get()
-		if got == want {
+		actual := get()
+		if actual == expected {
 			return
 		}
 		if time.Now().After(deadline) {
-			require.Equal(t, want, got, what)
+			require.Equal(t, expected, actual, what)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -170,12 +170,12 @@ func readMeta(t *testing.T, app *testApp, uploadID string) store.Meta {
 	return m
 }
 
-func assertUploadedFile(t *testing.T, app *testApp, uploadID, name string, want []byte) {
+func assertUploadedFile(t *testing.T, app *testApp, uploadID, name string, expected []byte) {
 	t.Helper()
-	got, err := os.ReadFile(filepath.Join(app.DataDir, uploadID, name))
+	actual, err := os.ReadFile(filepath.Join(app.DataDir, uploadID, name))
 	require.NoError(t, err)
 	// compare the MD5s, so that a failure does not print the whole file
-	assert.Equal(t, md5hex(want), md5hex(got), "%s: the uploaded file is different (%d bytes, want %d)", name, len(got), len(want))
+	assert.Equal(t, md5hex(expected), md5hex(actual), "%s: the uploaded file is different (actual %d bytes, expected %d)", name, len(actual), len(expected))
 }
 
 func hasFocus(t *testing.T, s *webdriver.Session, selector string) bool {
@@ -209,7 +209,7 @@ func TestUploadFiles(t *testing.T) {
 		assert.True(t, hasFocus(t, s, c+" [name=name]"), "the empty required field does not have the focus after Start uploading")
 		requests := app.Requests()
 		assert.False(t, slices.ContainsFunc(requests, func(r string) bool { return strings.HasPrefix(r, "POST ") }),
-			"the set must not be made before the required fields are filled: got %q", requests)
+			"the set must not be made before the required fields are filled: actual %q", requests)
 		typeText(t, s, c+" [name=name]", "John Doe")
 
 		click(t, s, c+" .upload-button")
@@ -225,7 +225,7 @@ func TestUploadFiles(t *testing.T) {
 		assert.Empty(t, m.Form["comments"], "meta.json form")
 		assert.Len(t, m.Files, 2, "meta.json files")
 
-		want := htmltest.NormalizeWhitespace("Upload to Me " +
+		expected := htmltest.NormalizeWhitespace("Upload to Me " +
 			"# Upload to Me " +
 			"## Upload set 1 " +
 			"Complete " +
@@ -239,11 +239,11 @@ func TestUploadFiles(t *testing.T) {
 			"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
 			"Upload another set of files " +
 			footer)
-		eventually(t, "page content", func() string { return pageContent(t, s) }, want)
+		eventually(t, "page content", func() string { return pageContent(t, s) }, expected)
 
 		// the server renders the same page after a reload
 		navigate(t, s, app.URL+"/me")
-		assert.Equal(t, want, pageContent(t, s), "page content after reload")
+		assert.Equal(t, expected, pageContent(t, s), "page content after reload")
 
 		// "Copy upload ID": reading the clipboard needs permissions, so record what is written to it.
 		script[any](t, s, `window.copied = []; navigator.clipboard.writeText = async text => { window.copied.push(text) }`)
@@ -444,7 +444,7 @@ func TestUploadAnotherSet(t *testing.T) {
 			"the Start uploading button of card 1 does not have the focus after adding a file")
 		requests := app.Requests()[before:]
 		assert.False(t, slices.ContainsFunc(requests, func(r string) bool { return strings.HasPrefix(r, "POST ") }),
-			"the file must not be added to the set before the user clicks Start uploading: got %q", requests)
+			"the file must not be added to the set before the user clicks Start uploading: actual %q", requests)
 		click(t, s, card(1)+" .upload-button")
 		eventually(t, "card 1", func() string { return fileStatuses(t, s, card(1)) }, "first.bin: Complete|third.bin: Complete")
 		assert.False(t, isShown(t, s, card(1)+" .upload-button"), "card 1 shows the Start uploading button after the upload")
@@ -456,7 +456,7 @@ func TestUploadAnotherSet(t *testing.T) {
 		johns := slices.IndexFunc(ids, func(id string) bool { return strings.Contains(id, "_John_") })
 		janes := slices.IndexFunc(ids, func(id string) bool { return strings.Contains(id, "_Jane_") })
 		require.Len(t, ids, 2, "upload sets")
-		require.True(t, johns >= 0 && janes >= 0, "upload sets: got %v", ids)
+		require.True(t, johns >= 0 && janes >= 0, "upload sets: actual %v", ids)
 		assertUploadedFile(t, app, ids[johns], "first.bin", contentA)
 		assertUploadedFile(t, app, ids[johns], "third.bin", contentC)
 		assertUploadedFile(t, app, ids[janes], "second.bin", contentB)
@@ -504,12 +504,12 @@ func TestFilesAddedWhileTheSetIsMadeWaitForTheButton(t *testing.T) {
 func TestFormatDuration(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
 		navigate(t, s, app.URL+"/me")
-		got := script[[]string](t, s, `
+		actual := script[[]string](t, s, `
 			const src = document.querySelector("script[type=module]").src;
 			return import(new URL("upload.js", src)).then(m =>
 				[0.2, 59, 60, 299.5, 300, 301, 359, 3599, 3600, 7260, -1, Infinity].map(m.formatDuration));`)
-		want := []string{"1 s", "59 s", "1 min 0 s", "5 min 0 s", "5 min 0 s", "5 min", "5 min", "59 min", "1 h 0 min", "2 h 1 min", "", ""}
-		assert.Equal(t, want, got)
+		expected := []string{"1 s", "59 s", "1 min 0 s", "5 min 0 s", "5 min 0 s", "5 min", "5 min", "59 min", "1 h 0 min", "2 h 1 min", "", ""}
+		assert.Equal(t, expected, actual)
 	})
 }
 
@@ -518,15 +518,15 @@ func TestFormatDuration(t *testing.T) {
 func TestMeasureSpeed(t *testing.T) {
 	eachBrowser(t, func(t *testing.T, s *webdriver.Session, app *testApp) {
 		navigate(t, s, app.URL+"/me")
-		got := script[[]string](t, s, `
+		actual := script[[]string](t, s, `
 			const src = document.querySelector("script[type=module]").src;
 			return import(new URL("upload.js", src)).then(m => {
 				const samples = [];
 				return [[0, 0], [1000, 1000], [3000, 2000], [2000, 3000], [4000, 4000], [24000, 14000]]
 					.map(([loaded, now]) => String(m.measureSpeed(samples, loaded, now)));
 			});`)
-		want := []string{"null", "1000", "1500", "null", "2000", "2000"}
-		assert.Equal(t, want, got)
+		expected := []string{"null", "1000", "1500", "null", "2000", "2000"}
+		assert.Equal(t, expected, actual)
 	})
 }
 
