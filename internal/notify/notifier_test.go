@@ -315,7 +315,7 @@ Upload ID: %s
 Page: Upload to Me (/me)
 Created: 2026-12-01 06:00:00
 Your name: Jöhn Doe
-Files: 3, 20 B
+Files: 1 complete, 4 B. 1 incomplete. 1 cancelled.
 - video.mp4
   4 B, complete, MD5 %s
 - notes_1.txt
@@ -359,7 +359,7 @@ func TestEmailLimits(t *testing.T) {
 		Pages: pages, Location: zone,
 		Usage: store.Usage{Sets: []store.SetUsage{
 			{UploadID: "s1", PartialBytes: 1}, {UploadID: "s2", PartialBytes: 1}, {UploadID: "s3", PartialBytes: 1}}},
-		MaxFiles: 2, MaxPartial: 1, MaxBytes: 500,
+		MaxFiles: 2, MaxPartial: 1, MaxBytes: 550,
 	}
 
 	_, text := d.format()
@@ -378,7 +378,7 @@ Incomplete data, in the .partial folder of the set. The app does not delete it.
 Upload ID: s1
 Page: Upload to Me (/me)
 Created: 2026-12-01 06:00:00
-Files: 3, 0 B
+Files: 0 complete, 0 B. 3 cancelled.
 - f0
   0 / 0 B, cancelled
 - f1
@@ -389,7 +389,7 @@ Files: 3, 0 B
 Upload ID: s2
 Page: Upload to Me (/me)
 Created: 2026-12-01 06:00:00
-Files: 1, 0 B
+Files: 0 complete, 0 B. 1 cancelled.
 - f0
   0 / 0 B, cancelled
 

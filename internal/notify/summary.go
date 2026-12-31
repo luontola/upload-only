@@ -130,11 +130,7 @@ func (d *summaryData) formatSet(b *strings.Builder, s store.SetInfo, maxFiles in
 			line("  %s", strings.TrimRight(l, "\n"))
 		}
 	}
-	var size int64
-	for _, f := range s.Files {
-		size += f.Size
-	}
-	line("Files: %d, %s", len(s.Files), bytesize.Format(size))
+	line("Files: %s", filesSummary(s.Files))
 	for _, f := range s.Files[:min(len(s.Files), maxFiles)] {
 		line("- %s", f.Name)
 		line("  %s", fileStatus(f))
@@ -145,6 +141,35 @@ func (d *summaryData) formatSet(b *strings.Builder, s store.SetInfo, maxFiles in
 	if more := len(s.Files) - maxFiles; more > 0 {
 		line("- ...and %s. See the meta.json file in the upload set's folder.", plural(more, "more file", "more files"))
 	}
+}
+
+// filesSummary shows the number of files and the size of the complete files. The size
+// does not include incomplete and cancelled files, because the recipient cannot use them.
+func filesSummary(files []store.FileInfo) string {
+	var complete, incomplete, cancelled int
+	var size int64
+	for _, f := range files {
+		switch f.Status {
+		case store.StatusComplete:
+			complete++
+			size += f.Size
+		case store.StatusCancelled:
+			cancelled++
+		default:
+			incomplete++
+		}
+	}
+	if complete == len(files) {
+		return fmt.Sprintf("%d, %s", complete, bytesize.Format(size))
+	}
+	s := fmt.Sprintf("%d complete, %s.", complete, bytesize.Format(size))
+	if incomplete > 0 {
+		s += fmt.Sprintf(" %d incomplete.", incomplete)
+	}
+	if cancelled > 0 {
+		s += fmt.Sprintf(" %d cancelled.", cancelled)
+	}
+	return s
 }
 
 func fileStatus(f store.FileInfo) string {
