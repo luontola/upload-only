@@ -18,6 +18,9 @@ type Page struct {
 	Path   string  `json:"path"`
 	Title  string  `json:"title"`
 	Fields []Field `json:"fields"`
+	// Unlisted pages are not shown on the home page, and search engines are asked not to index them.
+	// It is not access control: anybody who knows the path can open the page.
+	Unlisted bool `json:"unlisted"`
 }
 
 type Field struct {
@@ -48,6 +51,17 @@ func (p *Pages) Page(path string) (*Page, bool) {
 		}
 	}
 	return nil, false
+}
+
+// ListedPages returns the pages that are shown on the home page.
+func (p *Pages) ListedPages() []Page {
+	var listed []Page
+	for _, page := range p.Pages {
+		if !page.Unlisted {
+			listed = append(listed, page)
+		}
+	}
+	return listed
 }
 
 func LoadPages(file string) (*Pages, error) {

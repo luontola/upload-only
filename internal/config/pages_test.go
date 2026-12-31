@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -83,5 +84,37 @@ func TestParsePagesSameFieldNameOnDifferentPages(t *testing.T) {
 		{"path": "b", "title": "B", "fields": [{"name": "x", "label": "X", "type": "textarea"}]}]}`))
 	if err != nil {
 		t.Error(err)
+	}
+}
+
+func TestListedPages(t *testing.T) {
+	pages, err := ParsePages([]byte(`{"pages": [
+		{"path": "a", "title": "A"},
+		{"path": "b", "title": "B", "unlisted": true},
+		{"path": "c", "title": "C", "unlisted": false}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, page := range pages.ListedPages() {
+		got = append(got, page.Path)
+	}
+	if want := []string{"a", "c"}; !slices.Equal(got, want) {
+		t.Errorf("listed pages: got %v, want %v", got, want)
+	}
+	if page, ok := pages.Page("b"); !ok || !page.Unlisted {
+		t.Errorf("an unlisted page must still be found: got %+v, %v", page, ok)
+	}
+}
+
+func TestListedPagesWhenAllAreUnlisted(t *testing.T) {
+	pages, err := ParsePages([]byte(`{"pages": [{"path": "a", "title": "A", "unlisted": true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := pages.ListedPages(); len(got) != 0 {
+		t.Errorf("listed pages: got %+v, want none", got)
 	}
 }
