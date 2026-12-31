@@ -22,6 +22,12 @@ func TestLoadPagesExample(t *testing.T) {
 	if len(page.Fields) != 2 || !page.Fields[1].FolderName || !page.Fields[1].Required {
 		t.Errorf("fields: got %+v", page.Fields)
 	}
+	if page.Unlisted {
+		t.Error("page tdd is unlisted")
+	}
+	if page, ok := pages.Page("private-7f3k9q2x"); !ok || !page.Unlisted {
+		t.Errorf("the unlisted page: got %+v, %v", page, ok)
+	}
 	if _, ok := pages.Page("nope"); ok {
 		t.Error("unknown page was found")
 	}

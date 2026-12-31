@@ -116,3 +116,33 @@ func readReadmeEnv(t *testing.T, path string) map[string]string {
 	}
 	return env
 }
+
+var readmeKeyRow = regexp.MustCompile("^\\| `([a-z][A-Za-z0-9]*)` \\|")
+
+// TestReadmeDocumentsThePageConfig checks that the tables of README.md have the same JSON keys
+// as a page and a field of the page config.
+func TestReadmeDocumentsThePageConfig(t *testing.T) {
+	data, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var documented []string
+	for line := range strings.Lines(string(data)) {
+		if m := readmeKeyRow.FindStringSubmatch(line); m != nil {
+			documented = append(documented, m[1])
+		}
+	}
+	slices.Sort(documented)
+
+	var keys []string
+	for _, typ := range []reflect.Type{reflect.TypeFor[Page](), reflect.TypeFor[Field]()} {
+		for field := range typ.Fields() {
+			keys = append(keys, field.Tag.Get("json"))
+		}
+	}
+	slices.Sort(keys)
+
+	if !slices.Equal(documented, keys) {
+		t.Errorf("page config keys\nin README.md: %v\nin the code:  %v", documented, keys)
+	}
+}

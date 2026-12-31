@@ -51,6 +51,40 @@ connects to the published port, the app sees the address of the Docker bridge, w
 
 To build the image locally: `docker build --pull -t upload-only .`
 
+### Page config
+
+The page config is a JSON file (`CONFIG_FILE`). It defines the upload pages and their form fields.
+For an example, see [config.example.json](config.example.json).
+The app reads the file only when it starts. Restart the app after you change the file.
+If the file has an error or an unknown key, the app does not start.
+
+Each page is at `/<path>`. The home page at `/` shows links to the pages that are not unlisted.
+
+The keys of a page:
+
+| Key | Meaning |
+|---|---|
+| `path` | The address of the page: `/<path>`. Use only `a-z`, `0-9` and `-`. Each page must have a different path. `api` and `assets` are reserved. |
+| `title` | The title of the page, and the text of its link on the home page. Required. |
+| `fields` | The form fields that the user fills in for each upload set. Optional. |
+| `unlisted` | `true`: the home page does not show the page, and the page asks search engines not to index it. Default `false`. |
+
+An unlisted page is not access control. Anybody who knows the path can open the page and upload
+files. Short paths are easy to guess. If you want a page that is difficult to find, give it a path
+that is difficult to guess, e.g. `private-7f3k9q2x`. If all pages are unlisted, the home page shows no links.
+
+The keys of a field:
+
+| Key | Meaning |
+|---|---|
+| `name` | The key of the value in the `meta.json` file of the upload set. Use only `A-Z`, `a-z`, `0-9`, `_` and `-`. Each field of a page must have a different name. |
+| `label` | The text that the user sees next to the field, and in the notification email. Required. |
+| `type` | `text` (one line) or `textarea` (many lines). |
+| `required` | `true`: the user must fill in the field. Default `false`: the label shows "(optional)". |
+| `folderName` | `true`: the value is a part of the name of the upload set's folder, e.g. `2026-12-01_153012_John_Doe_jf7c`. Only one field of a page can have it. Default `false`. |
+
+A value can have at most 1000 characters.
+
 ### Running behind nginx
 
 [deploy/compose.yaml](deploy/compose.yaml) and [deploy/nginx.conf](deploy/nginx.conf) are an
