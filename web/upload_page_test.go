@@ -49,7 +49,7 @@ func setJSONOf(t *testing.T, page, uploadID string) (string, bool) {
 func TestUploadPageWithOpenSet(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	a.put(id, "0", "0", "0123")
+	a.patch(id, "0", "0", "0123")
 	a.now = a.now.Add(time.Minute)
 
 	page := a.request("GET", "/me", "").body
@@ -115,7 +115,7 @@ func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
 func TestUploadPageWithClosedSet(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	a.put(id, "0", "0", "0123")
+	a.patch(id, "0", "0", "0123")
 	a.now = a.now.Add(6 * time.Hour)
 
 	page := a.request("GET", "/me", "").body

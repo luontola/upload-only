@@ -282,7 +282,7 @@ func TestUploadContinuesAfterErrors(t *testing.T) {
 		path, content := testFile(t, "data.bin", 5*chunkSize)
 		puts := 0
 		app.setIntercept(func(w http.ResponseWriter, r *http.Request) bool {
-			if r.Method != http.MethodPut {
+			if r.Method != http.MethodPatch {
 				return false
 			}
 			puts++
@@ -317,22 +317,22 @@ func TestUploadContinuesAfterErrors(t *testing.T) {
 		assertUploadedFile(t, app, id, "data.bin", content)
 		statusChecks := 0
 		for _, r := range app.Requests() {
-			if strings.HasPrefix(r, "GET /api/sets/") {
+			if strings.HasPrefix(r, "HEAD /api/sets/") {
 				statusChecks++
 			}
 		}
-		assert.Equal(t, 2, statusChecks, "the client must ask for the offset after each error: GETs in %q", app.Requests())
+		assert.Equal(t, 2, statusChecks, "the client must ask for the offset after each error: HEADs in %q", app.Requests())
 	})
 }
 
-// holdUploads makes the uploads stop after `allowed` chunks: the next PUT requests
+// holdUploads makes the uploads stop after `allowed` chunks: the next PATCH requests
 // get no response until the client gives up, or the test ends.
 func holdUploads(t *testing.T, app *testApp, allowed int) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) }) // before the server is closed
 	puts := 0
 	app.setIntercept(func(w http.ResponseWriter, r *http.Request) bool {
-		if r.Method != http.MethodPut {
+		if r.Method != http.MethodPatch {
 			return false
 		}
 		puts++
@@ -358,7 +358,7 @@ func TestCancelUpload(t *testing.T) {
 		typeText(t, s, c+" [name=name]", "Canceller")
 		selectFiles(t, s, c, path)
 		click(t, s, c+" .upload-button")
-		eventually(t, "a PUT is held", func() int { return app.countPuts() }, 3)
+		eventually(t, "a PATCH is held", func() int { return app.countPatches() }, 3)
 		eventually(t, "file statuses", func() string { return fileStatuses(t, s, c) }, "big.bin: Uploading")
 
 		click(t, s, c+" .file .cancel")
@@ -380,7 +380,7 @@ func TestResumeAfterPageReload(t *testing.T) {
 		typeText(t, s, c+" [name=name]", "Reloader")
 		selectFiles(t, s, c, path)
 		click(t, s, c+" .upload-button")
-		eventually(t, "a PUT is held", func() int { return app.countPuts() }, 3)
+		eventually(t, "a PATCH is held", func() int { return app.countPatches() }, 3)
 		id := uploadIDs(t, app)[0]
 
 		// the beforeunload warning must not stop the test's navigation
@@ -401,12 +401,12 @@ func TestResumeAfterPageReload(t *testing.T) {
 		assertUploadedFile(t, app, id, "movie.bin", content)
 		var firstPut string
 		for _, r := range app.Requests()[before:] {
-			if strings.HasPrefix(r, "PUT ") {
+			if strings.HasPrefix(r, "PATCH ") {
 				firstPut = r
 				break
 			}
 		}
-		assert.Equal(t, fmt.Sprintf("PUT /api/sets/%s/files/0 %d", id, 2*chunkSize), firstPut,
+		assert.Equal(t, fmt.Sprintf("PATCH /api/sets/%s/files/0 %d", id, 2*chunkSize), firstPut,
 			"the upload did not continue from the offset")
 		assert.Len(t, uploadIDs(t, app), 1, "upload sets")
 	})
@@ -540,7 +540,7 @@ func TestRefreshKeepsTheLiveElements(t *testing.T) {
 		release := make(chan struct{})
 		t.Cleanup(func() { close(release) }) // before the server is closed
 		app.setIntercept(func(w http.ResponseWriter, r *http.Request) bool {
-			if r.Method != http.MethodPut {
+			if r.Method != http.MethodPatch {
 				return false
 			}
 			if strings.HasSuffix(r.URL.Path, "/files/1") { // small.bin waits until the test lets it go
@@ -599,10 +599,10 @@ func TestDropZoneIsHiddenWhenTheSetCloses(t *testing.T) {
 	})
 }
 
-func (app *testApp) countPuts() int {
+func (app *testApp) countPatches() int {
 	n := 0
 	for _, r := range app.Requests() {
-		if strings.HasPrefix(r, "PUT ") {
+		if strings.HasPrefix(r, "PATCH ") {
 			n++
 		}
 	}

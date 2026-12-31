@@ -32,9 +32,12 @@ func (a *api) routes(mux *http.ServeMux) {
 	}
 	handle("POST /api/sets", a.createSet)
 	handle("POST /api/sets/{uploadId}/files", a.addFiles)
-	handle("PUT /api/sets/{uploadId}/files/{id}", a.putChunk)
-	handle("GET /api/sets/{uploadId}/files/{id}", a.fileStatus)
-	handle("DELETE /api/sets/{uploadId}/files/{id}", a.cancelFile)
+	// The file endpoints use the tus 1.0 protocol (core + termination), see tus.go.
+	// The client gets the URL of each file from the JSON API above (no creation extension).
+	handle("PATCH /api/sets/{uploadId}/files/{id}", tus(a.patchFile))
+	handle("HEAD /api/sets/{uploadId}/files/{id}", tus(a.headFile))
+	handle("DELETE /api/sets/{uploadId}/files/{id}", tus(a.cancelFile))
+	mux.Handle("OPTIONS /api/sets/{uploadId}/files/{id}", noCache(http.HandlerFunc(tusOptions)))
 }
 
 // requireSession gives the handler the session hash. The API does not make new sessions:
@@ -121,55 +124,6 @@ func (a *api) addFiles(w http.ResponseWriter, r *http.Request, sessionHash strin
 		return
 	}
 	writeJSON(w, http.StatusOK, upload)
-}
-
-func (a *api) putChunk(w http.ResponseWriter, r *http.Request, sessionHash string) {
-	fileID, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		writeStoreError(w, store.ErrNotFound)
-		return
-	}
-	offset, err := strconv.ParseInt(r.Header.Get("Upload-Offset"), 10, 64)
-	if err != nil || offset < 0 {
-		writeError(w, http.StatusBadRequest, "invalid", "The Upload-Offset header is missing or invalid.")
-		return
-	}
-	chunkSize := a.opts.Store.ChunkSize()
-	if r.ContentLength > chunkSize {
-		writeError(w, http.StatusRequestEntityTooLarge, "too large",
-			fmt.Sprintf("A chunk can be at most %d bytes.", chunkSize))
-		return
-	}
-	body := a.withReadTimeout(w, http.MaxBytesReader(w, r.Body, chunkSize))
-
-	result, err := a.opts.Store.WriteChunk(r.PathValue("uploadId"), sessionHash, fileID, offset, body)
-	var maxBytesErr *http.MaxBytesError
-	switch {
-	case errors.As(err, &maxBytesErr):
-		writeError(w, http.StatusRequestEntityTooLarge, "too large",
-			fmt.Sprintf("A chunk can be at most %d bytes.", chunkSize))
-	case err != nil && result != nil:
-		// Reading the body failed, e.g. the client disconnected. The data before it is saved.
-		writeError(w, http.StatusBadRequest, "incomplete chunk", "The upload was interrupted.")
-	case err != nil:
-		writeStoreError(w, err)
-	default:
-		writeJSON(w, http.StatusOK, result)
-	}
-}
-
-func (a *api) fileStatus(w http.ResponseWriter, r *http.Request, sessionHash string) {
-	fileID, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		writeStoreError(w, store.ErrNotFound)
-		return
-	}
-	status, err := a.opts.Store.FileStatus(r.PathValue("uploadId"), sessionHash, fileID)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, status)
 }
 
 func (a *api) cancelFile(w http.ResponseWriter, r *http.Request, sessionHash string) {

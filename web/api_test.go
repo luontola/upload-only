@@ -77,6 +77,7 @@ func (a *apiTest) request(method, path, body string, headers ...string) apiRespo
 	a.t.Helper()
 	r := httptest.NewRequest(method, origin+path, strings.NewReader(body))
 	r.Header.Set("Origin", origin)
+	r.Header.Set("Tus-Resumable", "1.0.0")
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: testSession})
 	for _, h := range headers {
 		name, value, _ := strings.Cut(h, ":")
@@ -103,9 +104,27 @@ func (a *apiTest) createSet(body string) (string, apiResponse) {
 	return upload.UploadID, resp
 }
 
-func (a *apiTest) put(uploadID string, fileID, offset, data string, headers ...string) apiResponse {
+func (a *apiTest) patch(uploadID string, fileID, offset, data string, headers ...string) apiResponse {
 	a.t.Helper()
-	return a.request("PUT", "/api/sets/"+uploadID+"/files/"+fileID, data, append([]string{"Upload-Offset: " + offset}, headers...)...)
+	return a.request("PATCH", "/api/sets/"+uploadID+"/files/"+fileID, data,
+		append([]string{"Upload-Offset: " + offset, "Content-Type: application/offset+octet-stream"}, headers...)...)
+}
+
+func (a *apiTest) head(uploadID string, fileID string, headers ...string) apiResponse {
+	a.t.Helper()
+	return a.request("HEAD", "/api/sets/"+uploadID+"/files/"+fileID, "", headers...)
+}
+
+// tusResult shows the status code and the tus headers of the response.
+func tusResult(resp apiResponse) string {
+	h := resp.rec.Header()
+	result := fmt.Sprintf("%d", resp.code)
+	for _, name := range []string{"Upload-Offset", "Upload-Length", "Upload-MD5"} {
+		if v := h.Get(name); v != "" {
+			result += fmt.Sprintf(" %s=%s", name, v)
+		}
+	}
+	return result
 }
 
 func (a *apiTest) meta(uploadID string) store.Meta {
@@ -231,44 +250,70 @@ func TestAPIUploadChunks(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
 
-	assertResponse(t, a.put(id, "0", "0", "0123"), 200, `{"offset":4,"complete":false,"md5":""}`)
-	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":4,"size":10,"complete":false,"md5":""}`)
-	assertResponse(t, a.put(id, "0", "4", "4567"), 200, `{"offset":8,"complete":false,"md5":""}`)
-	assertResponse(t, a.put(id, "0", "8", "89"), 200, `{"offset":10,"complete":true,"md5":"`+md5hex("0123456789")+`"}`)
-	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":10,"size":10,"complete":true,"md5":"`+md5hex("0123456789")+`"}`)
+	assert.Equal(t, "204 Upload-Offset=4", tusResult(a.patch(id, "0", "0", "0123")))
+	assert.Equal(t, "200 Upload-Offset=4 Upload-Length=10", tusResult(a.head(id, "0")))
+	assert.Equal(t, "204 Upload-Offset=8", tusResult(a.patch(id, "0", "4", "4567")))
+	assert.Equal(t, "204 Upload-Offset=10 Upload-MD5="+md5hex("0123456789"), tusResult(a.patch(id, "0", "8", "89")))
+	assert.Equal(t, "200 Upload-Offset=10 Upload-Length=10 Upload-MD5="+md5hex("0123456789"), tusResult(a.head(id, "0")))
 
 	data, err := os.ReadFile(filepath.Join(a.dir, id, "video.mp4"))
 	require.NoError(t, err)
 	assert.Equal(t, "0123456789", string(data))
 }
 
-func TestAPIPutErrors(t *testing.T) {
+func TestAPIPatchErrors(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	a.put(id, "0", "0", "0123")
+	a.patch(id, "0", "0", "0123")
 
-	assertResponse(t, a.put(id, "0", "0", "0123"), 409,
+	assertResponse(t, a.patch(id, "0", "0", "0123"), 409,
 		`{"error":"offset","message":"wrong offset: the upload continues from offset 4","offset":4}`)
-	assertResponse(t, a.put(id, "0", "", "4567"), 400,
+	assertResponse(t, a.patch(id, "0", "", "4567"), 400,
 		`{"error":"invalid","message":"The Upload-Offset header is missing or invalid."}`)
-	assertResponse(t, a.put(id, "0", "-1", "4567"), 400,
+	assertResponse(t, a.patch(id, "0", "-1", "4567"), 400,
 		`{"error":"invalid","message":"The Upload-Offset header is missing or invalid."}`)
-	assertResponse(t, a.put(id, "0", "4", "45678"), 413,
+	assertResponse(t, a.patch(id, "0", "4", "45678"), 413,
 		`{"error":"too large","message":"A chunk can be at most 4 bytes."}`)
-	assertResponse(t, a.put(id, "x", "0", "0123"), 404,
+	assertResponse(t, a.patch(id, "x", "0", "0123"), 404,
 		`{"error":"not found","message":"The upload set or file was not found."}`)
-	assertResponse(t, a.put(id, "9", "0", "0123"), 404,
+	assertResponse(t, a.patch(id, "9", "0", "0123"), 404,
 		`{"error":"not found","message":"The upload set or file was not found."}`)
-	assertResponse(t, a.put("nope", "0", "0", "0123"), 404,
+	assertResponse(t, a.patch("nope", "0", "0", "0123"), 404,
 		`{"error":"not found","message":"The upload set or file was not found."}`)
+	assertResponse(t, a.patch(id, "0", "4", "4567", "Content-Type: application/octet-stream"), 415,
+		`{"error":"invalid","message":"The Content-Type header must be \"application/offset+octet-stream\"."}`)
+}
+
+func TestAPITusResumableHeader(t *testing.T) {
+	a := newAPITest(t)
+	id, _ := a.createSet(createBody)
+
+	resp := a.patch(id, "0", "0", "0123", "Tus-Resumable:")
+	assertResponse(t, resp, 412, `{"error":"invalid","message":"The Tus-Resumable header must be \"1.0.0\"."}`)
+	assert.Equal(t, "1.0.0", resp.rec.Header().Get("Tus-Version"))
+	assertResponse(t, a.patch(id, "0", "0", "0123", "Tus-Resumable: 0.2.2"), 412,
+		`{"error":"invalid","message":"The Tus-Resumable header must be \"1.0.0\"."}`)
+	assert.Equal(t, "1.0.0", a.head(id, "0").rec.Header().Get("Tus-Resumable"))
+}
+
+func TestAPITusDiscovery(t *testing.T) {
+	a := newAPITest(t)
+
+	resp := a.request("OPTIONS", "/api/sets/x/files/0", "", "Tus-Resumable:", "Cookie:")
+
+	assert.Equal(t, http.StatusNoContent, resp.code)
+	assert.Equal(t, "1.0.0", resp.rec.Header().Get("Tus-Version"))
+	assert.Equal(t, "termination", resp.rec.Header().Get("Tus-Extension"))
 }
 
 func TestAPIChunkLargerThanTheLimitWithoutContentLength(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	r := httptest.NewRequest("PUT", origin+"/api/sets/"+id+"/files/0", strings.NewReader("012345"))
+	r := httptest.NewRequest("PATCH", origin+"/api/sets/"+id+"/files/0", strings.NewReader("012345"))
 	r.ContentLength = -1 // chunked transfer encoding
 	r.Header.Set("Origin", origin)
+	r.Header.Set("Tus-Resumable", "1.0.0")
+	r.Header.Set("Content-Type", "application/offset+octet-stream")
 	r.Header.Set("Upload-Offset", "0")
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: testSession})
 	rec := httptest.NewRecorder()
@@ -284,8 +329,8 @@ func TestAPIOtherSessionCannotUseTheSet(t *testing.T) {
 	other := "Cookie: " + sessionCookie + "=" + otherTestSession
 	notFound := `{"error":"not found","message":"The upload set or file was not found."}`
 
-	assertResponse(t, a.put(id, "0", "0", "0123", other), 404, notFound)
-	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", "", other), 404, notFound)
+	assertResponse(t, a.patch(id, "0", "0", "0123", other), 404, notFound)
+	assert.Equal(t, "404", tusResult(a.head(id, "0", other)))
 	assertResponse(t, a.request("POST", "/api/sets/"+id+"/files",
 		`{"form": {"name": "John Doe", "comments": "Hi"}, "files": [{"name": "b", "size": 1}]}`, other), 404, notFound)
 }
@@ -293,7 +338,7 @@ func TestAPIOtherSessionCannotUseTheSet(t *testing.T) {
 func TestAPIAddFiles(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	a.put(id, "0", "0", "0123")
+	a.patch(id, "0", "0", "0123")
 
 	resp := a.request("POST", "/api/sets/"+id+"/files", `{"form": {"name": "John Doe", "comments": "Hi"},
 		"files": [{"name": "video.mp4", "size": 10, "lastModified": 1764590000000}, {"name": "video.mp4", "size": 3, "lastModified": 1764590000000}]}`)
@@ -337,8 +382,10 @@ func (f *failingBody) Read(p []byte) (int, error) {
 func TestAPIInterruptedChunkKeepsTheReceivedData(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	r := httptest.NewRequest("PUT", origin+"/api/sets/"+id+"/files/0", &failingBody{data: "01"})
+	r := httptest.NewRequest("PATCH", origin+"/api/sets/"+id+"/files/0", &failingBody{data: "01"})
 	r.Header.Set("Origin", origin)
+	r.Header.Set("Tus-Resumable", "1.0.0")
+	r.Header.Set("Content-Type", "application/offset+octet-stream")
 	r.Header.Set("Upload-Offset", "0")
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: testSession})
 	rec := httptest.NewRecorder()
@@ -347,20 +394,19 @@ func TestAPIInterruptedChunkKeepsTheReceivedData(t *testing.T) {
 
 	assertResponse(t, apiResponse{code: rec.Code, body: strings.TrimSpace(rec.Body.String())}, 400,
 		`{"error":"incomplete chunk","message":"The upload was interrupted."}`)
-	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":2,"size":10,"complete":false,"md5":""}`)
+	assert.Equal(t, "200 Upload-Offset=2 Upload-Length=10", tusResult(a.head(id, "0")))
 }
 
 func TestAPICancelFile(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
-	a.put(id, "0", "0", "0123")
+	a.patch(id, "0", "0", "0123")
 
 	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/0", ""), 204, ``)
 	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/0", ""), 204, ``)
-	assertResponse(t, a.put(id, "0", "4", "4567"), 409,
+	assertResponse(t, a.patch(id, "0", "4", "4567"), 409,
 		`{"error":"cancelled","message":"The upload of this file was cancelled."}`)
-	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 409,
-		`{"error":"cancelled","message":"The upload of this file was cancelled."}`)
+	assert.Equal(t, "410", tusResult(a.head(id, "0")))
 	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/1", ""), 409,
 		`{"error":"complete","message":"The file is uploaded already."}`)
 	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/9", ""), 404,
@@ -380,8 +426,9 @@ func TestAPIGivesUpOnAChunkWhenTheClientStopsSending(t *testing.T) {
 	defer conn.Close()
 
 	// 2 of the 4 bytes, and then nothing
-	_, err = fmt.Fprintf(conn, "PUT /api/sets/%s/files/0 HTTP/1.1\r\nHost: example.com\r\nOrigin: %s\r\n"+
-		"Cookie: %s=%s\r\nUpload-Offset: 0\r\nContent-Length: 4\r\n\r\n01", id, origin, sessionCookie, testSession)
+	_, err = fmt.Fprintf(conn, "PATCH /api/sets/%s/files/0 HTTP/1.1\r\nHost: example.com\r\nOrigin: %s\r\n"+
+		"Cookie: %s=%s\r\nTus-Resumable: 1.0.0\r\nContent-Type: application/offset+octet-stream\r\n"+
+		"Upload-Offset: 0\r\nContent-Length: 4\r\n\r\n01", id, origin, sessionCookie, testSession)
 	require.NoError(t, err)
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
@@ -389,6 +436,6 @@ func TestAPIGivesUpOnAChunkWhenTheClientStopsSending(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 
 	// the received data is kept, and the file is not busy
-	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":2,"size":10,"complete":false,"md5":""}`)
-	assertResponse(t, a.put(id, "0", "2", "23"), 200, `{"offset":4,"complete":false,"md5":""}`)
+	assert.Equal(t, "200 Upload-Offset=2 Upload-Length=10", tusResult(a.head(id, "0")))
+	assert.Equal(t, "204 Upload-Offset=4", tusResult(a.patch(id, "0", "2", "23")))
 }

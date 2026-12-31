@@ -10,6 +10,7 @@
 
 import htmx from "./vendor/htmx.esm.js";
 
+const TUS_VERSION = "1.0.0";
 const MAX_PARALLEL = 2;
 const FIRST_RETRY_DELAY = 1000;
 const MAX_RETRY_DELAY = 30_000;
@@ -416,7 +417,7 @@ class Card {
         this.render(Date.now());
         // The server can still be receiving the aborted chunk ("busy"), so try a few times.
         for (let i = 0; i < 20; i++) {
-            const res = await request("DELETE", fileUrl(entry));
+            const res = await request("DELETE", fileUrl(entry), undefined, {"Tus-Resumable": TUS_VERSION});
             if (res?.ok || res?.status === 404) {
                 break;
             }
@@ -742,12 +743,12 @@ async function uploadFile(entry) {
         if (entry.cancelled) {
             return;
         }
-        if (res?.status === 200 && typeof res.body?.offset === "number") {
+        if (res?.status === 204 && res.offset !== null) {
             delay = FIRST_RETRY_DELAY;
             entry.status = "uploading";
-            entry.offset = res.body.offset;
-            if (res.body.complete) {
-                complete(entry, res.body.md5);
+            entry.offset = res.offset;
+            if (res.offset === entry.size) {
+                complete(entry, res.md5);
                 return;
             }
             entry.card.touch();
@@ -770,14 +771,14 @@ async function uploadFile(entry) {
         if (entry.cancelled) {
             return;
         }
-        const status = await request("GET", fileUrl(entry));
+        const status = await headFile(entry);
         if (entry.cancelled) {
             return;
         }
-        if (status?.ok && typeof status.body?.offset === "number") {
-            entry.offset = status.body.offset;
-            if (status.body.complete) {
-                complete(entry, status.body.md5);
+        if (status?.ok && status.offset !== null) {
+            entry.offset = status.offset;
+            if (status.offset === entry.size) {
+                complete(entry, status.md5);
                 return;
             }
         } else if (status && !status.ok && !retryable(status)) {
@@ -834,7 +835,9 @@ function putChunk(entry) {
             entry.inFlight = 0;
             entry.xhr = null;
         };
-        xhr.open("PUT", fileUrl(entry));
+        xhr.open("PATCH", fileUrl(entry));
+        xhr.setRequestHeader("Tus-Resumable", TUS_VERSION);
+        xhr.setRequestHeader("Content-Type", "application/offset+octet-stream");
         xhr.setRequestHeader("Upload-Offset", String(start));
         xhr.upload.addEventListener("progress", event => {
             lastProgress = Date.now();
@@ -842,7 +845,12 @@ function putChunk(entry) {
         });
         xhr.addEventListener("load", () => {
             done();
-            resolve({status: xhr.status, body: parseJSON(xhr.responseText)});
+            resolve({
+                status: xhr.status,
+                body: parseJSON(xhr.responseText),
+                offset: parseOffset(xhr.getResponseHeader("Upload-Offset")),
+                md5: xhr.getResponseHeader("Upload-MD5") ?? "",
+            });
         });
         xhr.addEventListener("error", () => {
             done();
@@ -856,18 +864,45 @@ function putChunk(entry) {
     });
 }
 
+// headFile asks the server for the offset of the file (tus HEAD). The response has no body,
+// so the error messages come from the status code.
+async function headFile(entry) {
+    let res;
+    try {
+        res = await fetch(fileUrl(entry), {method: "HEAD", headers: {"Tus-Resumable": TUS_VERSION}});
+    } catch {
+        return null; // a network error
+    }
+    return {
+        ok: res.ok,
+        status: res.status,
+        body: res.ok ? null : {message: HEAD_ERRORS[res.status]},
+        offset: parseOffset(res.headers.get("Upload-Offset")),
+        md5: res.headers.get("Upload-MD5") ?? "",
+    };
+}
+
+const HEAD_ERRORS = {
+    404: "The upload set or file was not found.",
+    410: "The upload of this file was cancelled.",
+};
+
+function parseOffset(value) {
+    return value !== null && /^\d+$/.test(value) ? Number(value) : null;
+}
+
 function fileUrl(entry) {
     return `/api/sets/${encodeURIComponent(entry.set.uploadId)}/files/${entry.id}`;
 }
 
 // Helpers
 
-async function request(method, url, body) {
+async function request(method, url, body, headers = {}) {
     let res;
     try {
         res = await fetch(url, {
             method,
-            headers: body ? {"Content-Type": "application/json"} : {},
+            headers: body ? {"Content-Type": "application/json", ...headers} : headers,
             body: body ? JSON.stringify(body) : undefined,
         });
     } catch {
