@@ -12,13 +12,13 @@ import (
 
 	"github.com/luontola/upload-only/internal/proxy"
 	"github.com/luontola/upload-only/internal/ratelog"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSameOrigin(t *testing.T) {
 	trusted, err := proxy.Parse("10.0.0.0/8")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	h := sameOrigin(trusted, ratelog.New(log.New(io.Discard, "", 0), time.Now), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 
 	tests := []struct {
@@ -59,9 +59,7 @@ func TestSameOrigin(t *testing.T) {
 
 			h.ServeHTTP(rec, r)
 
-			if rec.Code != tt.want {
-				t.Errorf("status: got %d, want %d", rec.Code, tt.want)
-			}
+			assert.Equal(t, tt.want, rec.Code)
 		})
 	}
 }
@@ -70,9 +68,7 @@ func TestHandlerChecksOrigin(t *testing.T) {
 	rec := httptest.NewRecorder()
 	NewHandler(testOptions(t)).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/me", nil))
 
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("status: got %d, want 403", rec.Code)
-	}
+	assert.Equal(t, http.StatusForbidden, rec.Code)
 }
 
 func TestForeignOriginIsLogged(t *testing.T) {
@@ -100,9 +96,7 @@ func TestForeignOriginIsLogged(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := post(tt.origin); got != tt.want {
-				t.Errorf("got:\n%swant:\n%s", got, tt.want)
-			}
+			assert.Equal(t, tt.want, post(tt.origin))
 		})
 	}
 }

@@ -9,21 +9,21 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/luontola/upload-only/internal/htmltest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // uploadState returns the JSON that the page gives to upload.js.
 func uploadStateJSON(t *testing.T, page string) string {
 	t.Helper()
 	doc, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for n := range doc.Descendants() {
 		if n.Type == html.ElementNode && n.Data == "script" && slices.Contains(n.Attr, html.Attribute{Key: "id", Val: "upload-state"}) {
 			return strings.TrimSpace(n.FirstChild.Data)
 		}
 	}
-	t.Fatal("no upload-state script")
+	require.FailNow(t, "no upload-state script")
 	return ""
 }
 
@@ -31,9 +31,7 @@ func uploadStateJSON(t *testing.T, page string) string {
 func setJSONOf(t *testing.T, page, uploadID string) (string, bool) {
 	t.Helper()
 	doc, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for n := range doc.Descendants() {
 		if n.Type == html.ElementNode && slices.Contains(n.Attr, html.Attribute{Key: "data-upload-id", Val: uploadID}) {
 			for _, a := range n.Attr {
@@ -44,7 +42,7 @@ func setJSONOf(t *testing.T, page, uploadID string) (string, bool) {
 			return "", false
 		}
 	}
-	t.Fatalf("no card for %s", uploadID)
+	require.FailNow(t, "no card for "+uploadID)
 	return "", false
 }
 
@@ -72,22 +70,16 @@ func TestUploadPageWithOpenSet(t *testing.T) {
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows). " +
 		"Upload another set of files " +
 		footer)
-	if got != want {
-		t.Errorf("page content\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 
 	gotJSON, _ := setJSONOf(t, page, id)
 	wantJSON := `{"uploadId":"` + id + `","chunkSize":4,"form":{"comments":"Hi","name":"John Doe"},` +
 		`"closesInMs":21540000,"files":[` +
 		`{"id":0,"name":"video.mp4","size":10,"lastModified":1764590000000,"offset":4,"status":"uploading"},` +
 		`{"id":1,"name":"empty.txt","size":0,"lastModified":1764590000000,"offset":0,"status":"complete"}]}`
-	if gotJSON != wantJSON {
-		t.Errorf("set state\ngot  %s\nwant %s", gotJSON, wantJSON)
-	}
+	assert.Equal(t, wantJSON, gotJSON, "set state")
 	wantState := `{"page":"me","openDurationMs":3600000,"incompleteTimeoutMs":21600000}`
-	if gotState := uploadStateJSON(t, page); gotState != wantState {
-		t.Errorf("upload state\ngot  %s\nwant %s", gotState, wantState)
-	}
+	assert.Equal(t, wantState, uploadStateJSON(t, page), "upload state")
 }
 
 // The elements that upload.js updates have hx-morph-skip, and ids that match only
@@ -116,9 +108,7 @@ func TestLiveElementsCanBeKeptByMorph(t *testing.T) {
 		`<p class="set-message" id="msg-` + id + `" role="status" hx-morph-skip hidden>`,
 		`<p class="set-actions" id="actions-` + id + `" hx-morph-skip hidden>`,
 	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the page does not contain %s", want)
-		}
+		assert.Contains(t, page, want)
 	}
 }
 
@@ -150,12 +140,9 @@ func TestUploadPageWithClosedSet(t *testing.T) {
 		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
-	if got != want {
-		t.Errorf("page content\ngot  %q\nwant %q", got, want)
-	}
-	if json, ok := setJSONOf(t, page, id); ok {
-		t.Errorf("a closed set must have no state for upload.js: got %s", json)
-	}
+	assert.Equal(t, want, got)
+	json, ok := setJSONOf(t, page, id)
+	assert.False(t, ok, "a closed set must have no state for upload.js: got %s", json)
 }
 
 func TestSetCardFragment(t *testing.T) {
@@ -179,15 +166,9 @@ func TestSetCardFragment(t *testing.T) {
 		"Add more files to this set: Add files " +
 		"To check the MD5 of a file on your computer, use the command " +
 		"md5sum FILE (Linux), md5 FILE (macOS) or certutil -hashfile FILE MD5 (Windows).")
-	if got != want {
-		t.Errorf("first set\ngot  %q\nwant %q", got, want)
-	}
-	if !strings.Contains(resp.body, `<li class="file cancelled" id="file-`+first+`-0"`) {
-		t.Errorf("the cancelled file has no class: %s", resp.body)
-	}
-	if !strings.Contains(resp.body, `data-copy="Upload ID: `+first+`"`) {
-		t.Errorf("no copy button for %s", first)
-	}
+	assert.Equal(t, want, got)
+	assert.Contains(t, resp.body, `<li class="file cancelled" id="file-`+first+`-0"`, "the cancelled file has no class")
+	assert.Contains(t, resp.body, `data-copy="Upload ID: `+first+`"`, "no copy button")
 
 	resp = a.request("GET", "/me/sets/"+second, "")
 
@@ -199,9 +180,7 @@ func TestSetCardFragment(t *testing.T) {
 		"* a.bin 0% Add this file again to continue the upload. Cancel 0.0 / 1.5 MB " +
 		"Total: 1 file 0% Incomplete 0.0 / 1.5 MB " +
 		"Add more files to this set: Add files")
-	if got != want {
-		t.Errorf("second set\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestSetCardFragmentOfAnotherSession(t *testing.T) {
@@ -210,18 +189,14 @@ func TestSetCardFragmentOfAnotherSession(t *testing.T) {
 
 	resp := a.request("GET", "/me/sets/"+id, "", "Cookie: "+sessionCookie+"="+otherTestSession)
 
-	if resp.code != 404 {
-		t.Errorf("got %d", resp.code)
-	}
+	assert.Equal(t, 404, resp.code)
 }
 
 func TestSetCardFragmentOfAnotherPage(t *testing.T) {
 	a := newAPITest(t)
 	id, _ := a.createSet(createBody)
 
-	if resp := a.request("GET", "/other/sets/"+id, ""); resp.code != 404 {
-		t.Errorf("got %d", resp.code)
-	}
+	assert.Equal(t, 404, a.request("GET", "/other/sets/"+id, "").code)
 }
 
 func TestNewSetFragment(t *testing.T) {
@@ -238,12 +213,8 @@ func TestNewSetFragment(t *testing.T) {
 		"Your name [Jane] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: Add files")
-	if got != want {
-		t.Errorf("new set\ngot  %q\nwant %q", got, want)
-	}
-	if !strings.Contains(resp.body, `<article class="upload-set new-set" id="new-set-3">`) {
-		t.Errorf("card: got %.100s", resp.body)
-	}
+	assert.Equal(t, want, got)
+	assert.Contains(t, resp.body, `<article class="upload-set new-set" id="new-set-3">`)
 }
 
 func TestNewSetFragmentWithoutSets(t *testing.T) {
@@ -257,25 +228,19 @@ func TestNewSetFragmentWithoutSets(t *testing.T) {
 		"Your name [] " +
 		"Comments (optional) [] " +
 		"Drop files here, or select them: Add files")
-	if got != want {
-		t.Errorf("new set\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestNewSetFragmentWithInvalidNumber(t *testing.T) {
 	a := newAPITest(t)
 	for _, number := range []string{"", "0", "x"} {
-		if resp := a.request("GET", "/me/new-set?number="+number, ""); resp.code != 400 {
-			t.Errorf("number %q: got %d", number, resp.code)
-		}
+		assert.Equal(t, 400, a.request("GET", "/me/new-set?number="+number, "").code, "number %q", number)
 	}
 }
 
 func TestFragmentsOfUnknownPage(t *testing.T) {
 	a := newAPITest(t)
 	for _, path := range []string{"/nope/sets/x", "/nope/new-set?number=1"} {
-		if resp := a.request("GET", path, ""); resp.code != 404 {
-			t.Errorf("%s: got %d", path, resp.code)
-		}
+		assert.Equal(t, 404, a.request("GET", path, "").code, path)
 	}
 }

@@ -7,15 +7,15 @@ import (
 	"testing"
 
 	"github.com/luontola/upload-only/internal/proxy"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // serveSession runs withSession and returns the response and the session ID that the handler saw.
 func serveSession(t *testing.T, r *http.Request) (*httptest.ResponseRecorder, string) {
 	t.Helper()
 	trusted, err := proxy.Parse("10.0.0.0/8")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var seen string
 	h := withSession(trusted, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = SessionID(r.Context())
@@ -39,30 +39,26 @@ func TestNewSession(t *testing.T) {
 	rec, seen := serveSession(t, httptest.NewRequest(http.MethodGet, "/", nil))
 
 	c := sessionCookieOf(t, rec)
-	if c == nil {
-		t.Fatal("no session cookie")
+	require.NotNil(t, c, "no session cookie")
+	assert.Len(t, c.Value, 22) // 16 bytes in base64url without padding
+	assert.Equal(t, c.Value, seen, "session ID in context")
+	type attributes struct {
+		HttpOnly bool
+		SameSite http.SameSite
+		Path     string
+		Secure   bool
+		MaxAge   int
 	}
-	if len(c.Value) != 22 { // 16 bytes in base64url without padding
-		t.Errorf("value: got %q, want 22 characters", c.Value)
-	}
-	if seen != c.Value {
-		t.Errorf("session ID in context: got %q, want %q", seen, c.Value)
-	}
-	if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || c.Secure {
-		t.Errorf("cookie attributes: got %q", rec.Header().Get("Set-Cookie"))
-	}
-	if c.MaxAge != 7*24*60*60 {
-		t.Errorf("Max-Age: got %d, want 7 days: %q", c.MaxAge, rec.Header().Get("Set-Cookie"))
-	}
+	assert.Equal(t, attributes{HttpOnly: true, SameSite: http.SameSiteLaxMode, Path: "/", Secure: false, MaxAge: 7 * 24 * 60 * 60},
+		attributes{HttpOnly: c.HttpOnly, SameSite: c.SameSite, Path: c.Path, Secure: c.Secure, MaxAge: c.MaxAge},
+		rec.Header().Get("Set-Cookie"))
 }
 
 func TestNewSessionsAreDifferent(t *testing.T) {
 	rec1, _ := serveSession(t, httptest.NewRequest(http.MethodGet, "/", nil))
 	rec2, _ := serveSession(t, httptest.NewRequest(http.MethodGet, "/", nil))
 
-	if sessionCookieOf(t, rec1).Value == sessionCookieOf(t, rec2).Value {
-		t.Error("two new sessions have the same ID")
-	}
+	assert.NotEqual(t, sessionCookieOf(t, rec1).Value, sessionCookieOf(t, rec2).Value, "two new sessions have the same ID")
 }
 
 func TestExistingSessionIsRenewed(t *testing.T) {
@@ -72,12 +68,10 @@ func TestExistingSessionIsRenewed(t *testing.T) {
 	rec, seen := serveSession(t, r)
 
 	c := sessionCookieOf(t, rec)
-	if c == nil || c.Value != "AAECAwQFBgcICQoLDA0ODw" || c.MaxAge != 7*24*60*60 {
-		t.Errorf("the cookie was not renewed with the same ID: %q", rec.Header().Get("Set-Cookie"))
-	}
-	if seen != "AAECAwQFBgcICQoLDA0ODw" {
-		t.Errorf("session ID in context: got %q", seen)
-	}
+	require.NotNil(t, c, "no session cookie")
+	assert.Equal(t, "AAECAwQFBgcICQoLDA0ODw", c.Value)
+	assert.Equal(t, 7*24*60*60, c.MaxAge, "Max-Age")
+	assert.Equal(t, "AAECAwQFBgcICQoLDA0ODw", seen, "session ID in context")
 }
 
 func TestInvalidSessionCookieIsReplaced(t *testing.T) {
@@ -96,12 +90,9 @@ func TestInvalidSessionCookieIsReplaced(t *testing.T) {
 			rec, seen := serveSession(t, r)
 
 			c := sessionCookieOf(t, rec)
-			if c == nil {
-				t.Fatal("no new cookie")
-			}
-			if c.Value == value || seen != c.Value {
-				t.Errorf("got cookie %q and session ID %q", c.Value, seen)
-			}
+			require.NotNil(t, c, "no new cookie")
+			assert.NotEqual(t, value, c.Value)
+			assert.Equal(t, c.Value, seen, "session ID in context")
 		})
 	}
 }
@@ -126,9 +117,9 @@ func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			rec, _ := serveSession(t, tt.r)
-			if got := sessionCookieOf(t, rec).Secure; got != tt.want {
-				t.Errorf("Secure: got %v, want %v", got, tt.want)
-			}
+			c := sessionCookieOf(t, rec)
+			require.NotNil(t, c, "no session cookie")
+			assert.Equal(t, tt.want, c.Secure, "Secure")
 		})
 	}
 }
@@ -136,22 +127,15 @@ func TestSessionCookieIsSecureOverHTTPS(t *testing.T) {
 func TestPagesSetSessionCookie(t *testing.T) {
 	for _, path := range []string{"/", "/me"} {
 		t.Run(path, func(t *testing.T) {
-			if sessionCookieOf(t, get(t, path)) == nil {
-				t.Error("no session cookie")
-			}
+			assert.NotNil(t, sessionCookieOf(t, get(t, path)), "no session cookie")
 		})
 	}
 }
 
 func TestAssetsDoNotSetSessionCookie(t *testing.T) {
-	if c := sessionCookieOf(t, get(t, AssetsPath()+"app.js")); c != nil {
-		t.Errorf("got a session cookie: %v", c)
-	}
+	assert.Nil(t, sessionCookieOf(t, get(t, AssetsPath()+"app.js")))
 }
 
 func TestSessionHash(t *testing.T) {
-	want := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" // SHA-256 of "abc"
-	if got := SessionHash("abc"); got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
+	assert.Equal(t, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", SessionHash("abc")) // SHA-256 of "abc"
 }

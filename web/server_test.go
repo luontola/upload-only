@@ -3,7 +3,6 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +12,8 @@ import (
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/htmltest"
 	"github.com/luontola/upload-only/internal/store"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func testPages(t *testing.T) *config.Pages {
@@ -23,9 +24,7 @@ func testPages(t *testing.T) *config.Pages {
 			{"name": "comments", "label": "Comments", "type": "textarea"}]},
 		{"path": "other", "title": "Upload <Other>"},
 		{"path": "secret", "title": "Upload to Secret", "unlisted": true}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return pages
 }
 
@@ -38,9 +37,7 @@ func testOptions(t *testing.T) Options {
 		SetOpenDuration:      time.Hour,
 		IncompleteSetTimeout: 6 * time.Hour,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return Options{Pages: testPages(t), Store: st}
 }
 
@@ -56,15 +53,9 @@ const footer = "Powered by Upload Only"
 func TestHomePage(t *testing.T) {
 	rec := get(t, "/")
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
-	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
-		t.Errorf("Cache-Control: got %q, want no-store", got)
-	}
-	if body := rec.Body.String(); !strings.Contains(body, AssetsPath()+"vendor/simple.css") {
-		t.Errorf("page does not link to the stylesheet:\n%s", body)
-	}
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), "Cache-Control")
+	assert.Contains(t, rec.Body.String(), AssetsPath()+"vendor/simple.css", "page does not link to the stylesheet")
 }
 
 func TestHomePageListsThePages(t *testing.T) {
@@ -77,17 +68,13 @@ func TestHomePageListsThePages(t *testing.T) {
 		"* Upload to Me " +
 		"* Upload <Other> " +
 		footer)
-	if got != want {
-		t.Errorf("page content\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func getHomePageWithoutListedPages(t *testing.T) string {
 	t.Helper()
 	pages, err := config.ParsePages([]byte(`{"pages": [{"path": "secret", "title": "Secret", "unlisted": true}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	opts := testOptions(t)
 	opts.Pages = pages
 	rec := httptest.NewRecorder()
@@ -101,27 +88,19 @@ func TestHomePageWithoutListedPages(t *testing.T) {
 		"# Upload Only " +
 		"Web app for uploading large files. There is no download. " +
 		footer)
-	if got != want {
-		t.Errorf("page content\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 // The CSS selector main:empty hides the footer's border. It does not match if there is whitespace.
 func TestEmptyMainHasNoWhitespace(t *testing.T) {
-	if body := getHomePageWithoutListedPages(t); !strings.Contains(body, "<main></main>") {
-		t.Errorf("main is not empty:\n%s", body)
-	}
+	assert.Contains(t, getHomePageWithoutListedPages(t), "<main></main>")
 }
 
 func TestUploadPage(t *testing.T) {
 	rec := get(t, "/me")
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
-	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
-		t.Errorf("Cache-Control: got %q, want no-store", got)
-	}
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), "Cache-Control")
 	got := htmltest.Visualize(rec.Body.String())
 	want := htmltest.NormalizeWhitespace("Upload to Me " +
 		"# Upload to Me " +
@@ -132,17 +111,13 @@ func TestUploadPage(t *testing.T) {
 		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
-	if got != want {
-		t.Errorf("page content\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestOnlyUnlistedPagesAreNotIndexed(t *testing.T) {
 	const noindex = `<meta name="robots" content="noindex">`
 	for path, want := range map[string]bool{"/": false, "/me": false, "/secret": true} {
-		if got := strings.Contains(get(t, path).Body.String(), noindex); got != want {
-			t.Errorf("%s: has %s: got %v, want %v", path, noindex, got, want)
-		}
+		assert.Equal(t, want, strings.Contains(get(t, path).Body.String(), noindex), "%s: has noindex", path)
 	}
 }
 
@@ -157,9 +132,7 @@ func TestUploadPageFormControls(t *testing.T) {
 		`<button type="button" id="add-set">`,
 		`<button type="button" class="cancel">`, // in the template of a file card
 	}
-	if !slices.Equal(got, want) {
-		t.Errorf("form controls\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 // formControls returns the HTML of every form control in the page,
@@ -167,9 +140,7 @@ func TestUploadPageFormControls(t *testing.T) {
 func formControls(t *testing.T, page string) []string {
 	t.Helper()
 	doc, err := html.Parse(strings.NewReader(page))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var result []string
 	for n := range doc.Descendants() {
 		if n.Type != html.ElementNode {
@@ -178,16 +149,12 @@ func formControls(t *testing.T, page string) []string {
 		switch n.Data {
 		case "input", "textarea":
 			var sb strings.Builder
-			if err := html.Render(&sb, n); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, html.Render(&sb, n))
 			result = append(result, sb.String())
 		case "fieldset", "button":
 			shallow := &html.Node{Type: n.Type, Data: n.Data, DataAtom: n.DataAtom, Attr: n.Attr}
 			var sb strings.Builder
-			if err := html.Render(&sb, shallow); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, html.Render(&sb, shallow))
 			result = append(result, strings.TrimSuffix(sb.String(), "</"+n.Data+">"))
 		}
 	}
@@ -197,9 +164,7 @@ func formControls(t *testing.T, page string) []string {
 func TestUploadPageWithoutFields(t *testing.T) {
 	rec := get(t, "/other")
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d, want 200", rec.Code)
-	}
+	require.Equal(t, http.StatusOK, rec.Code)
 	got := htmltest.Visualize(rec.Body.String())
 	want := htmltest.NormalizeWhitespace("Upload <Other> " +
 		"# Upload <Other> " +
@@ -208,9 +173,7 @@ func TestUploadPageWithoutFields(t *testing.T) {
 		"Drop files here, or select them: Add files " +
 		"Upload another set of files " +
 		footer)
-	if got != want {
-		t.Errorf("page content\ngot  %q\nwant %q", got, want)
-	}
+	assert.Equal(t, want, got)
 }
 
 func TestUnknownPageIsNotFound(t *testing.T) {
@@ -218,20 +181,14 @@ func TestUnknownPageIsNotFound(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			rec := get(t, path)
 
-			if rec.Code != http.StatusNotFound {
-				t.Errorf("status: got %d, want 404", rec.Code)
-			}
-			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
-				t.Errorf("Cache-Control: got %q, want no-store", got)
-			}
+			assert.Equal(t, http.StatusNotFound, rec.Code)
+			assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"), "Cache-Control")
 			got := htmltest.Visualize(rec.Body.String())
 			want := htmltest.NormalizeWhitespace("Page not found " +
 				"# Page not found " +
 				"There is no page at this address. Go to the front page. " +
 				footer)
-			if got != want {
-				t.Errorf("page content\ngot  %q\nwant %q", got, want)
-			}
+			assert.Equal(t, want, got)
 		})
 	}
 }
@@ -241,12 +198,8 @@ func TestAssets(t *testing.T) {
 		t.Run(file, func(t *testing.T) {
 			rec := get(t, AssetsPath()+file)
 
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status: got %d, want 200", rec.Code)
-			}
-			if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") {
-				t.Errorf("Cache-Control: got %q, want immutable", got)
-			}
+			require.Equal(t, http.StatusOK, rec.Code)
+			assert.Contains(t, rec.Header().Get("Cache-Control"), "immutable", "Cache-Control")
 		})
 	}
 }
@@ -254,7 +207,5 @@ func TestAssets(t *testing.T) {
 func TestAssetsWithOldPrefixAreNotFound(t *testing.T) {
 	rec := get(t, "/assets/0000000000000000/app.js")
 
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("status: got %d, want 404", rec.Code)
-	}
+	assert.Equal(t, http.StatusNotFound, rec.Code)
 }

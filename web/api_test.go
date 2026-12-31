@@ -12,13 +12,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/luontola/upload-only/internal/proxy"
 	"github.com/luontola/upload-only/internal/store"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -55,13 +56,9 @@ func newAPITestWith(t *testing.T, configure func(*Options)) *apiTest {
 		Now:                  func() time.Time { return a.now },
 		FreeBytes:            func(string) (int64, error) { return a.free, nil },
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	trusted, err := proxy.Parse("10.0.0.0/8")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	opts := Options{Pages: testPages(t), Store: st, TrustedProxies: trusted}
 	configure(&opts)
 	a.handler = NewHandler(opts)
@@ -98,15 +95,11 @@ func (a *apiTest) request(method, path, body string, headers ...string) apiRespo
 func (a *apiTest) createSet(body string) (string, apiResponse) {
 	a.t.Helper()
 	resp := a.request("POST", "/api/sets", body)
-	if resp.code != http.StatusOK {
-		a.t.Fatalf("create set: %d %s", resp.code, resp.body)
-	}
+	require.Equal(a.t, http.StatusOK, resp.code, "create set: %s", resp.body)
 	var upload struct {
 		UploadID string `json:"uploadId"`
 	}
-	if err := json.Unmarshal([]byte(resp.body), &upload); err != nil {
-		a.t.Fatal(err)
-	}
+	require.NoError(a.t, json.Unmarshal([]byte(resp.body), &upload))
 	return upload.UploadID, resp
 }
 
@@ -118,21 +111,15 @@ func (a *apiTest) put(uploadID string, fileID, offset, data string, headers ...s
 func (a *apiTest) meta(uploadID string) store.Meta {
 	a.t.Helper()
 	data, err := os.ReadFile(filepath.Join(a.dir, uploadID, "meta.json"))
-	if err != nil {
-		a.t.Fatal(err)
-	}
+	require.NoError(a.t, err)
 	var m store.Meta
-	if err := json.Unmarshal(data, &m); err != nil {
-		a.t.Fatal(err)
-	}
+	require.NoError(a.t, json.Unmarshal(data, &m))
 	return m
 }
 
 func assertResponse(t *testing.T, resp apiResponse, wantCode int, wantBody string) {
 	t.Helper()
-	if resp.code != wantCode || resp.body != wantBody {
-		t.Errorf("got  %d %s\nwant %d %s", resp.code, resp.body, wantCode, wantBody)
-	}
+	assert.Equal(t, fmt.Sprintf("%d %s", wantCode, wantBody), fmt.Sprintf("%d %s", resp.code, resp.body))
 }
 
 func md5hex(s string) string {
@@ -148,18 +135,12 @@ func TestAPICreateSet(t *testing.T) {
 
 	id, resp := a.createSet(createBody)
 
-	if !regexp.MustCompile(`^2026-12-01_153012_John_Doe_[a-z0-9]{4}$`).MatchString(id) {
-		t.Errorf("upload ID: got %q", id)
-	}
+	assert.Regexp(t, `^2026-12-01_153012_John_Doe_[a-z0-9]{4}$`, id, "upload ID")
 	assertResponse(t, resp, 200, `{"uploadId":"`+id+`","chunkSize":4,"files":[`+
 		`{"id":0,"name":"video.mp4","offset":0,"complete":false},`+
 		`{"id":1,"name":"empty.txt","offset":0,"complete":true}]}`)
-	if got := resp.rec.Header().Get("Content-Type"); got != "application/json" {
-		t.Errorf("Content-Type: got %q", got)
-	}
-	if got := resp.rec.Header().Get("Cache-Control"); got != "no-store" {
-		t.Errorf("Cache-Control: got %q", got)
-	}
+	assert.Equal(t, "application/json", resp.rec.Header().Get("Content-Type"), "Content-Type")
+	assert.Equal(t, "no-store", resp.rec.Header().Get("Cache-Control"), "Cache-Control")
 }
 
 func TestAPICreateSetSavesTheClientInformation(t *testing.T) {
@@ -170,19 +151,15 @@ func TestAPICreateSetSavesTheClientInformation(t *testing.T) {
 	var upload struct {
 		UploadID string `json:"uploadId"`
 	}
-	_ = json.Unmarshal([]byte(resp.body), &upload)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &upload))
 
 	m := a.meta(upload.UploadID)
 	want := store.Client{IP: "192.0.2.1", UserAgent: "TestBrowser/1.0", AcceptLanguage: "fi-FI,fi;q=0.9", SessionHash: SessionHash(testSession)}
-	if m.Client != want {
-		t.Errorf("client\ngot  %+v\nwant %+v", m.Client, want)
-	}
-	if m.Page != "me" || m.Form["name"] != "John Doe" || m.Form["comments"] != "Hi" {
-		t.Errorf("meta: got page %q, form %v", m.Page, m.Form)
-	}
-	if got := m.Files[0].LastModified.UnixMilli(); got != 1764590000000 {
-		t.Errorf("lastModified: got %d", got)
-	}
+	assert.Equal(t, want, m.Client)
+	assert.Equal(t, "me", m.Page)
+	assert.Equal(t, map[string]string{"name": "John Doe", "comments": "Hi"}, m.Form)
+	require.NotEmpty(t, m.Files)
+	assert.Equal(t, int64(1764590000000), m.Files[0].LastModified.UnixMilli(), "lastModified")
 }
 
 func TestAPICreateSetValidation(t *testing.T) {
@@ -237,9 +214,7 @@ func TestAPIRequiresSameOrigin(t *testing.T) {
 	a := newAPITest(t)
 	for _, header := range []string{"Origin:", "Origin: https://evil.example"} {
 		resp := a.request("POST", "/api/sets", createBody, header)
-		if resp.code != http.StatusForbidden {
-			t.Errorf("%s: got %d %s", header, resp.code, resp.body)
-		}
+		assert.Equal(t, http.StatusForbidden, resp.code, "%s: %s", header, resp.body)
 	}
 }
 
@@ -263,9 +238,8 @@ func TestAPIUploadChunks(t *testing.T) {
 	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":10,"size":10,"complete":true,"md5":"`+md5hex("0123456789")+`"}`)
 
 	data, err := os.ReadFile(filepath.Join(a.dir, id, "video.mp4"))
-	if err != nil || string(data) != "0123456789" {
-		t.Errorf("file: got %q, %v", data, err)
-	}
+	require.NoError(t, err)
+	assert.Equal(t, "0123456789", string(data))
 }
 
 func TestAPIPutErrors(t *testing.T) {
@@ -301,9 +275,7 @@ func TestAPIChunkLargerThanTheLimitWithoutContentLength(t *testing.T) {
 
 	a.handler.ServeHTTP(rec, r)
 
-	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Errorf("got %d %s", rec.Code, rec.Body)
-	}
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code, rec.Body.String())
 }
 
 func TestAPIOtherSessionCannotUseTheSet(t *testing.T) {
@@ -395,9 +367,7 @@ func TestAPICancelFile(t *testing.T) {
 		`{"error":"not found","message":"The upload set or file was not found."}`)
 	assertResponse(t, a.request("DELETE", "/api/sets/"+id+"/files/0", "", "Origin:"), 403,
 		`Forbidden: the request is not from this site`)
-	if got := a.meta(id).Files[0].Status; got != store.StatusCancelled {
-		t.Errorf("status: got %q", got)
-	}
+	assert.Equal(t, store.StatusCancelled, a.meta(id).Files[0].Status)
 }
 
 func TestAPIGivesUpOnAChunkWhenTheClientStopsSending(t *testing.T) {
@@ -406,25 +376,17 @@ func TestAPIGivesUpOnAChunkWhenTheClientStopsSending(t *testing.T) {
 	server := httptest.NewServer(a.handler)
 	defer server.Close()
 	conn, err := net.Dial("tcp", server.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer conn.Close()
 
 	// 2 of the 4 bytes, and then nothing
 	_, err = fmt.Fprintf(conn, "PUT /api/sets/%s/files/0 HTTP/1.1\r\nHost: example.com\r\nOrigin: %s\r\n"+
 		"Cookie: %s=%s\r\nUpload-Offset: 0\r\nContent-Length: 4\r\n\r\n01", id, origin, sessionCookie, testSession)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
-	if err != nil {
-		t.Fatalf("the server did not give up: %v", err)
-	}
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("status: got %d", resp.StatusCode)
-	}
+	require.NoError(t, err, "the server did not give up")
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 
 	// the received data is kept, and the file is not busy
 	assertResponse(t, a.request("GET", "/api/sets/"+id+"/files/0", ""), 200, `{"offset":2,"size":10,"complete":false,"md5":""}`)
