@@ -5,6 +5,8 @@ import (
 	"log"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestLogger(t *testing.T) {
@@ -24,7 +26,5 @@ func TestLogger(t *testing.T) {
 	want := "message 1\n" +
 		"message 4 (similar warnings not logged since the last one: 2)\n" +
 		"message 5\n"
-	if got := buf.String(); got != want {
-		t.Errorf("got:\n%swant:\n%s", got, want)
-	}
+	assert.Equal(t, want, buf.String())
 }
