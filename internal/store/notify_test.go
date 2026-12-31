@@ -1,12 +1,16 @@
 package store
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func uploadIDs(sets []SetInfo) []string {
@@ -30,17 +34,17 @@ func TestUnnotified(t *testing.T) {
 
 	sets, active := e.store.Unnotified()
 
-	if want := []string{closed, abandoned}; !slices.Equal(uploadIDs(sets), want) || active != 1 {
-		t.Fatalf("got %v, active %d; want %v, active 1", uploadIDs(sets), active, want)
-	}
-	if s := sets[1]; s.Page != "me" || s.Files[0].Status != StatusIncomplete || s.Files[0].Offset != 4 {
-		t.Errorf("abandoned set: got %+v", s)
-	}
+	require.Equal(t, []string{closed, abandoned}, uploadIDs(sets))
+	require.Equal(t, 1, active, "active")
+	s := sets[1]
+	assert.Equal(t, "me", s.Page, "abandoned set")
+	require.Len(t, s.Files, 1, "abandoned set")
+	assert.Equal(t, StatusIncomplete, s.Files[0].Status, "abandoned set")
+	assert.Equal(t, int64(4), s.Files[0].Offset, "abandoned set")
 
 	e.now = e.now.Add(time.Hour)
-	if _, active := e.store.Unnotified(); active != 0 {
-		t.Error("no set is active after the open set closes")
-	}
+	_, active = e.store.Unnotified()
+	assert.Equal(t, 0, active, "no set is active after the open set closes")
 }
 
 func TestMarkNotified(t *testing.T) {
@@ -50,20 +54,16 @@ func TestMarkNotified(t *testing.T) {
 	e.now = e.now.Add(time.Hour)
 	sentAt := e.now.Add(1500 * time.Millisecond)
 
-	if err := e.store.MarkNotified([]string{first, "unknown"}, sentAt); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, e.store.MarkNotified([]string{first, "unknown"}, sentAt))
 
-	if sets, _ := e.store.Unnotified(); !slices.Equal(uploadIDs(sets), []string{second}) {
-		t.Errorf("unnotified: got %v, want only %s", uploadIDs(sets), second)
-	}
-	if n := e.meta(first).Notification; n == nil || !n.SentAt.Equal(sentAt.Truncate(time.Second)) {
-		t.Errorf("meta.json: got notification %+v", n)
-	}
+	sets, _ := e.store.Unnotified()
+	assert.Equal(t, []string{second}, uploadIDs(sets), "unnotified")
+	n := e.meta(first).Notification
+	require.NotNil(t, n, "meta.json")
+	assert.WithinDuration(t, sentAt.Truncate(time.Second), n.SentAt, 0, "meta.json")
 	e.restart()
-	if sets, _ := e.store.Unnotified(); !slices.Equal(uploadIDs(sets), []string{second}) {
-		t.Errorf("after a restart: got %v, want only %s", uploadIDs(sets), second)
-	}
+	sets, _ = e.store.Unnotified()
+	assert.Equal(t, []string{second}, uploadIDs(sets), "after a restart")
 }
 
 func TestDeletedSetFolderIsSkipped(t *testing.T) {
@@ -71,20 +71,14 @@ func TestDeletedSetFolderIsSkipped(t *testing.T) {
 	deleted := e.create("deleted", file("a.bin", 4)).UploadID // active
 	kept := e.create("kept", file("b.bin", 0)).UploadID
 	e.now = e.now.Add(time.Hour)
-	if err := os.RemoveAll(filepath.Join(e.dir, deleted)); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.RemoveAll(filepath.Join(e.dir, deleted)))
 
 	sets, active := e.store.Unnotified()
-	if !slices.Equal(uploadIDs(sets), []string{kept}) || active != 0 {
-		t.Errorf("got %v, active %d; want only %s, active 0", uploadIDs(sets), active, kept)
-	}
-	if err := e.store.MarkNotified([]string{deleted, kept}, e.now); err != nil {
-		t.Errorf("got %v, want no error for a deleted folder", err)
-	}
-	if _, err := os.Stat(filepath.Join(e.dir, deleted)); !os.IsNotExist(err) {
-		t.Errorf("the deleted folder was made again: %v", err)
-	}
+	assert.Equal(t, []string{kept}, uploadIDs(sets))
+	assert.Equal(t, 0, active, "active")
+	assert.NoError(t, e.store.MarkNotified([]string{deleted, kept}, e.now), "no error for a deleted folder")
+	_, err := os.Stat(filepath.Join(e.dir, deleted))
+	assert.ErrorIs(t, err, fs.ErrNotExist, "the deleted folder was made again")
 }
 
 func TestDiskUsage(t *testing.T) {
@@ -94,55 +88,41 @@ func TestDiskUsage(t *testing.T) {
 	partial := e.create("partial", file("b.bin", 8), file("c.bin", 8)).UploadID
 	e.put(partial, 0, 0, "0123")
 	e.put(partial, 1, 0, "01234567")
-	if err := e.store.WriteAppState(AppState{LastSentAt: e.now}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, e.store.WriteAppState(AppState{LastSentAt: e.now}))
 	metaSize := func(id string) int64 {
 		info, err := os.Stat(filepath.Join(e.dir, id, metaFile))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return info.Size()
 	}
 	partialStateSize := func() int64 {
 		info, err := os.Stat(statePath(filepath.Join(e.dir, partial), 0))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return info.Size()
 	}
 
 	u, err := e.store.DiskUsage()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	want := []SetUsage{
 		{UploadID: complete, Bytes: metaSize(complete) + 4},
 		{UploadID: partial, Bytes: metaSize(partial) + 8 + 4 + partialStateSize(), PartialBytes: 4 + partialStateSize()},
 	}
 	slices.SortFunc(want, func(a, b SetUsage) int { return strings.Compare(a.UploadID, b.UploadID) })
-	if !slices.Equal(u.Sets, want) || u.Total != want[0].Bytes+want[1].Bytes {
-		t.Errorf("got %+v\nwant %+v", u, want)
-	}
+	assert.Equal(t, Usage{Sets: want, Total: want[0].Bytes + want[1].Bytes}, u)
 }
 
 func TestAppState(t *testing.T) {
 	e := newEnv(t)
-	if state, err := e.store.ReadAppState(); err != nil || state != (AppState{}) {
-		t.Fatalf("at first: got %+v, %v; want empty", state, err)
-	}
+	state, err := e.store.ReadAppState()
+	require.NoError(t, err)
+	require.Equal(t, AppState{}, state, "at first")
 
 	sentAt := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
-	if err := e.store.WriteAppState(AppState{LastSentAt: sentAt}); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, e.store.WriteAppState(AppState{LastSentAt: sentAt}))
 	e.restart()
 
-	if state, err := e.store.ReadAppState(); err != nil || !state.LastSentAt.Equal(sentAt) {
-		t.Errorf("got %+v, %v", state, err)
-	}
-	if got := e.readFile(".upload-only", "state.json"); got != "{\n  \"lastSentAt\": \"2026-12-01T08:00:00Z\"\n}\n" {
-		t.Errorf("state.json: got %q", got)
-	}
+	state, err = e.store.ReadAppState()
+	assert.NoError(t, err)
+	assert.Equal(t, AppState{LastSentAt: sentAt}, state)
+	assert.Equal(t, "{\n  \"lastSentAt\": \"2026-12-01T08:00:00Z\"\n}\n", e.readFile(".upload-only", "state.json"), "state.json")
 }

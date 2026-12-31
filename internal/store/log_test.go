@@ -1,10 +1,12 @@
 package store
 
 import (
-	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // assertLog checks the log lines since the last call. In want, ID is the upload ID.
@@ -16,9 +18,7 @@ func (e *env) assertLog(uploadID string, want ...string) {
 	for _, line := range want {
 		wantText += line + "\n"
 	}
-	if got != wantText {
-		e.t.Errorf("log\ngot:\n%swant:\n%s", got, wantText)
-	}
+	assert.Equal(e.t, wantText, got, "log")
 }
 
 func TestLogUpload(t *testing.T) {
@@ -46,9 +46,7 @@ func TestLogEmptyFiles(t *testing.T) {
 		`Upload set ID: file 0 "a.txt" completed, 0 B`)
 
 	_, err := e.store.AddFiles(id, sessionA, map[string]string{"name": "x", "comments": ""}, []NewFile{file("b.txt", 0)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	e.assertLog(id, `Upload set ID: file 1 "b.txt" completed, 0 B`)
 }
 
@@ -58,9 +56,7 @@ func TestLogStartedOnlyOnceWhenTheFirstChunkIsTriedAgain(t *testing.T) {
 	e.log.Reset()
 
 	_, err := e.store.WriteChunk(id, sessionA, 0, 0, &failingReader{})
-	if err == nil {
-		t.Fatal("no error")
-	}
+	require.Error(t, err)
 	e.assertLog(id, `Upload set ID: file 0 "a.bin" started, 4 B`)
 
 	e.put(id, 0, 0, "0123")
@@ -85,9 +81,7 @@ func TestLogCancelled(t *testing.T) {
 	e.log.Reset()
 
 	for range 2 { // cancelling again does nothing
-		if err := e.store.CancelFile(id, sessionA, 0); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, e.store.CancelFile(id, sessionA, 0))
 	}
 
 	e.assertLog(id, `Upload set ID: file 0 "a.bin" cancelled`)
@@ -102,9 +96,7 @@ func TestLogIncomplete(t *testing.T) {
 
 	e.now = e.now.Add(6 * time.Hour)
 	for range 2 { // each file is logged only once
-		if err := e.store.CloseIdleSets(); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, e.store.CloseIdleSets())
 	}
 
 	e.assertLog(id,
@@ -115,9 +107,7 @@ func TestLogIncomplete(t *testing.T) {
 func TestInvalidSetIsNotLoggedAsCreated(t *testing.T) {
 	e := newEnv(t)
 	_, err := e.store.CreateSet(CreateRequest{Page: "me"})
-	if !errors.Is(err, ErrInvalid) {
-		t.Fatalf("got %v", err)
-	}
+	require.ErrorIs(t, err, ErrInvalid)
 	e.assertLog("ID")
 }
 
@@ -129,17 +119,15 @@ func TestLogNotEnoughDiskSpace(t *testing.T) {
 
 	e.free = 2500
 	for range 3 {
-		if _, err := e.store.CreateSet(req); !errors.Is(err, ErrNoSpace) {
-			t.Fatalf("got %v", err)
-		}
+		_, err := e.store.CreateSet(req)
+		require.ErrorIs(t, err, ErrNoSpace)
 	}
 	e.assertLog(id, `WARNING: upload refused, not enough disk space: 2.5 kB free, 2.0 kB needed, MIN_FREE_BYTES is 1.0 kB`)
 
 	e.now = e.now.Add(time.Minute)
 	e.free = 900
-	if _, err := e.store.WriteChunk(id, sessionA, 0, 0, strings.NewReader("0123")); !errors.Is(err, ErrNoSpace) {
-		t.Fatalf("got %v", err)
-	}
+	_, err := e.store.WriteChunk(id, sessionA, 0, 0, strings.NewReader("0123"))
+	require.ErrorIs(t, err, ErrNoSpace)
 	e.assertLog(id, `WARNING: upload refused, not enough disk space: 900 B free, MIN_FREE_BYTES is 1.0 kB`+
 		` (similar warnings not logged since the last one: 2)`)
 }
