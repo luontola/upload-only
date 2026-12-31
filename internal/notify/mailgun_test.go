@@ -4,16 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMailgunSend(t *testing.T) {
 	var got *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := r.ParseForm(); err != nil {
-			t.Error(err)
-		}
+		assert.NoError(t, r.ParseForm())
 		got = r
 		_, _ = w.Write([]byte(`{"id": "<1@mg.example.com>", "message": "Queued. Thank you."}`))
 	}))
@@ -22,24 +22,20 @@ func TestMailgunSend(t *testing.T) {
 
 	err := m.Send(context.Background(), Message{From: "Upload Only <uploads@mg.example.com>", To: "a@example.com, b@example.com", Subject: "Hello", Text: "Line 1\nLine 2\n"})
 
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Method != http.MethodPost || got.URL.Path != "/v3/mg.example.com/messages" {
-		t.Errorf("request: got %s %s", got.Method, got.URL.Path)
-	}
-	if user, pass, ok := got.BasicAuth(); !ok || user != "api" || pass != "key-123" {
-		t.Errorf("basic auth: got %q %q %v", user, pass, ok)
-	}
+	require.NoError(t, err)
+	require.NotNil(t, got, "no request")
+	assert.Equal(t, "POST /v3/mg.example.com/messages", got.Method+" "+got.URL.Path, "request")
+	user, pass, ok := got.BasicAuth()
+	assert.True(t, ok, "basic auth")
+	assert.Equal(t, "api", user, "basic auth user")
+	assert.Equal(t, "key-123", pass, "basic auth password")
 	for key, want := range map[string]string{
 		"from":    "Upload Only <uploads@mg.example.com>",
 		"to":      "a@example.com, b@example.com",
 		"subject": "Hello",
 		"text":    "Line 1\nLine 2\n",
 	} {
-		if v := got.PostForm.Get(key); v != want {
-			t.Errorf("%s: got %q, want %q", key, v, want)
-		}
+		assert.Equal(t, want, got.PostForm.Get(key), key)
 	}
 }
 
@@ -52,10 +48,8 @@ func TestMailgunSendError(t *testing.T) {
 
 	err := m.Send(context.Background(), Message{})
 
-	if err == nil || !strings.Contains(err.Error(), `401 Unauthorized: {"message": "Invalid private key"} (check MAILGUN_API_KEY and MAILGUN_DOMAIN, and that MAILGUN_API_BASE is the region of the domain)`) {
-		t.Errorf("got %v, want the status, the response and a hint", err)
-	}
-	if strings.Contains(err.Error(), "key-123") {
-		t.Errorf("the error has the API key: %v", err)
-	}
+	require.Error(t, err)
+	assert.ErrorContains(t, err, `401 Unauthorized: {"message": "Invalid private key"} (check MAILGUN_API_KEY and MAILGUN_DOMAIN, and that MAILGUN_API_BASE is the region of the domain)`,
+		"want the status, the response and a hint")
+	assert.NotContains(t, err.Error(), "key-123", "the error has the API key")
 }

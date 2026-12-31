@@ -12,6 +12,8 @@ import (
 	"github.com/luontola/upload-only/internal/bytesize"
 	"github.com/luontola/upload-only/internal/config"
 	"github.com/luontola/upload-only/internal/store"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 var zone = time.FixedZone("EET", 2*60*60)
@@ -64,13 +66,9 @@ func (e *env) restart() {
 		Now:                  func() time.Time { return e.now },
 		FreeBytes:            func(string) (int64, error) { return 123_400_000_000, nil },
 	})
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	require.NoError(e.t, err)
 	pages, err := config.ParsePages([]byte(pagesJSON))
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	require.NoError(e.t, err)
 	n, err := New(Options{
 		Store:       st,
 		Pages:       pages,
@@ -80,18 +78,14 @@ func (e *env) restart() {
 		MinInterval: 12 * time.Hour,
 		Now:         func() time.Time { return e.now },
 	})
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	require.NoError(e.t, err)
 	e.store, e.notifier = st, n
 }
 
 func (e *env) at(hhmm string) {
 	e.t.Helper()
 	t, err := time.Parse("15:04", hhmm)
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	require.NoError(e.t, err)
 	y, m, d := e.now.Date()
 	e.now = time.Date(y, m, d, t.Hour(), t.Minute(), 0, 0, zone)
 }
@@ -113,9 +107,7 @@ func (e *env) createSet(page, name string, files ...store.NewFile) string {
 		Files:      files,
 		Client:     store.Client{SessionHash: "session"},
 	})
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	require.NoError(e.t, err)
 	return upload.UploadID
 }
 
@@ -123,9 +115,8 @@ func (e *env) createSet(page, name string, files ...store.NewFile) string {
 func (e *env) check() []string {
 	e.t.Helper()
 	before := len(e.sender.sent)
-	if _, err := e.notifier.Check(context.Background()); err != nil {
-		e.t.Fatal(err)
-	}
+	_, err := e.notifier.Check(context.Background())
+	require.NoError(e.t, err)
 	if len(e.sender.sent) == before {
 		return nil
 	}
@@ -146,9 +137,7 @@ func TestNewValidatesTheOptions(t *testing.T) {
 		"From is empty\n" +
 		"To is empty\n" +
 		"MinInterval must be > 0, got 0s"
-	if err == nil || err.Error() != want {
-		t.Errorf("got %v\nwant %s", err, want)
-	}
+	assert.EqualError(t, err, want)
 }
 
 func TestSendsWhenTheUploadsHaveStopped(t *testing.T) {
@@ -156,42 +145,28 @@ func TestSendsWhenTheUploadsHaveStopped(t *testing.T) {
 	first := e.createSet("me", "First") // closes at 07:00
 
 	e.at("06:59")
-	if got := e.check(); got != nil {
-		t.Errorf("while the set is open: got an email with %v", got)
-	}
+	assert.Nil(t, e.check(), "while the set is open: got an email")
 	e.at("07:00")
-	if got := e.check(); !slices.Equal(got, []string{first}) {
-		t.Errorf("when the set is closed: got %v, want %v", got, []string{first})
-	}
+	assert.Equal(t, []string{first}, e.check(), "when the set is closed")
 	e.at("08:00")
-	if got := e.check(); got != nil {
-		t.Errorf("no new sets: got an email with %v", got)
-	}
+	assert.Nil(t, e.check(), "no new sets: got an email")
 }
 
 func TestWaitsForTheMinInterval(t *testing.T) {
 	e := newEnv(t)
 	first := e.createSet("me", "First")
 	e.at("07:00")
-	if got := e.check(); !slices.Equal(got, []string{first}) {
-		t.Fatalf("got %v, want %v", got, []string{first})
-	}
+	require.Equal(t, []string{first}, e.check())
 	e.at("08:00")
 	second := e.createSet("me", "Second") // closes at 09:00
 
 	e.at("18:59")
-	if got := e.check(); got != nil {
-		t.Errorf("before 12 hours: got an email with %v", got)
-	}
+	assert.Nil(t, e.check(), "before 12 hours: got an email")
 	e.at("19:00")
-	if got := e.check(); !slices.Equal(got, []string{second}) {
-		t.Errorf("after 12 hours: got %v, want only %v", got, []string{second})
-	}
+	assert.Equal(t, []string{second}, e.check(), "after 12 hours")
 	e.nextDay()
 	e.at("08:00")
-	if got := e.check(); got != nil {
-		t.Errorf("no new sets: got an email with %v", got)
-	}
+	assert.Nil(t, e.check(), "no new sets: got an email")
 }
 
 func TestDoesNotWaitForActiveSets(t *testing.T) {
@@ -201,16 +176,11 @@ func TestDoesNotWaitForActiveSets(t *testing.T) {
 	open := e.createSet("me", "Open") // closes at 07:30
 
 	e.at("07:00")
-	if got := e.check(); !slices.Equal(got, []string{closed}) {
-		t.Errorf("while a set is open: got %v, want only %v", got, []string{closed})
-	}
-	if text := e.sender.sent[0].Text; !strings.Contains(text, "\nStill uploading or open: 1 upload set. They will be in a later email.\n") {
-		t.Errorf("the email does not tell about the open set:\n%s", text)
-	}
+	require.Equal(t, []string{closed}, e.check(), "while a set is open")
+	assert.Contains(t, e.sender.sent[0].Text, "\nStill uploading or open: 1 upload set. They will be in a later email.\n",
+		"the email does not tell about the open set")
 	e.at("19:00")
-	if got := e.check(); !slices.Equal(got, []string{open}) {
-		t.Errorf("after 12 hours: got %v, want %v", got, []string{open})
-	}
+	assert.Equal(t, []string{open}, e.check(), "after 12 hours")
 }
 
 func TestRetriesAFailedSend(t *testing.T) {
@@ -219,54 +189,41 @@ func TestRetriesAFailedSend(t *testing.T) {
 	e.sender.err = errors.New("network error")
 
 	e.at("07:00")
-	if sent, err := e.notifier.Check(context.Background()); sent || err == nil || !strings.Contains(err.Error(), "network error") {
-		t.Errorf("got sent %v, error %v; want the send error", sent, err)
-	}
+	sent, err := e.notifier.Check(context.Background())
+	assert.False(t, sent, "sent")
+	assert.ErrorContains(t, err, "network error", "want the send error")
 	e.sender.err = nil
 	e.at("07:14")
-	if got := e.check(); got != nil || e.sender.tries != 1 {
-		t.Errorf("before 15 minutes: got %v after %d tries", got, e.sender.tries)
-	}
+	assert.Nil(t, e.check(), "before 15 minutes: got an email")
+	assert.Equal(t, 1, e.sender.tries, "before 15 minutes: tries")
 	e.at("07:15")
-	if got := e.check(); !slices.Equal(got, []string{id}) {
-		t.Errorf("after 15 minutes: got %v, want %v", got, []string{id})
-	}
+	assert.Equal(t, []string{id}, e.check(), "after 15 minutes")
 }
 
 func TestRestartRemembersTheLastEmail(t *testing.T) {
 	e := newEnv(t)
 	first := e.createSet("me", "First")
 	e.at("07:00")
-	if got := e.check(); !slices.Equal(got, []string{first}) {
-		t.Fatalf("got %v, want %v", got, []string{first})
-	}
+	require.Equal(t, []string{first}, e.check())
 	e.at("08:00")
-	e.createSet("me", "Second")
+	second := e.createSet("me", "Second")
 	e.at("12:00")
 
 	e.restart()
 
-	if got := e.check(); got != nil {
-		t.Errorf("after a restart, before 12 hours: got an email with %v", got)
-	}
+	assert.Nil(t, e.check(), "after a restart, before 12 hours: got an email")
 	e.at("19:00")
-	if got := e.check(); len(got) != 1 || got[0] == first {
-		t.Errorf("after 12 hours: got %v, want only the second set", got)
-	}
+	assert.Equal(t, []string{second}, e.check(), "after 12 hours: want only the second set")
 }
 
 func TestEmailContent(t *testing.T) {
 	e := newEnv(t)
 	complete := e.createSet("me", "Jöhn Doe", store.NewFile{Name: "video.mp4", Size: 4}, store.NewFile{Name: "notes:1.txt", Size: 8}, store.NewFile{Name: "big.bin", Size: 8})
-	if _, err := e.store.WriteChunk(complete, "session", 0, 0, strings.NewReader("0123")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.store.WriteChunk(complete, "session", 1, 0, strings.NewReader("0123")); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.store.CancelFile(complete, "session", 2); err != nil {
-		t.Fatal(err)
-	}
+	_, err := e.store.WriteChunk(complete, "session", 0, 0, strings.NewReader("0123"))
+	require.NoError(t, err)
+	_, err = e.store.WriteChunk(complete, "session", 1, 0, strings.NewReader("0123"))
+	require.NoError(t, err)
+	require.NoError(t, e.store.CancelFile(complete, "session", 2))
 	e.at("07:00")
 	upload, err := e.store.CreateSet(store.CreateRequest{
 		Page:   "old-page",
@@ -274,32 +231,23 @@ func TestEmailContent(t *testing.T) {
 		Files:  []store.NewFile{{Name: "a.txt"}},
 		Client: store.Client{SessionHash: "session"},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	other := upload.UploadID
 	e.at("12:00") // the first set is closed with an incomplete file after 6 hours
 	usage, err := e.store.DiskUsage()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	size := map[string]int64{}
 	for _, u := range usage.Sets {
 		size[u.UploadID] = u.Bytes
 	}
 
-	if got := e.check(); len(got) != 2 {
-		t.Fatalf("got %v, want 2 sets", got)
-	}
+	require.Len(t, e.check(), 2, "sets in the email")
 
 	msg := e.sender.sent[0]
-	if msg.From != "Upload Only <uploads@mg.example.com>" || msg.To != "owner@example.com" {
-		t.Errorf("from %q, to %q", msg.From, msg.To)
-	}
+	assert.Equal(t, "Upload Only <uploads@mg.example.com>", msg.From, "from")
+	assert.Equal(t, "owner@example.com", msg.To, "to")
 	inEmail := bytesize.Format(size[complete] + size[other])
-	if want := "Upload Only: 2 new upload sets, " + inEmail; msg.Subject != want {
-		t.Errorf("subject\ngot  %q\nwant %q", msg.Subject, want)
-	}
+	assert.Equal(t, "Upload Only: 2 new upload sets, "+inEmail, msg.Subject, "subject")
 	partial := usage.Sets[slices.IndexFunc(usage.Sets, func(u store.SetUsage) bool { return u.UploadID == complete })].PartialBytes
 	want := fmt.Sprintf(`Upload sets in this email: 2. They are closed: they accept no more files.
 
@@ -337,9 +285,7 @@ Files: 1, 0 B
   0 B, complete, MD5 d41d8cd98f00b204e9800998ecf8427e
 `, bytesize.Format(usage.Total), inEmail, complete, bytesize.Format(partial),
 		complete, "eb62f6b9306db575c2d596b1279627a4", other)
-	if msg.Text != want {
-		t.Errorf("text\ngot:\n%s\nwant:\n%s", msg.Text, want)
-	}
+	assert.Equal(t, want, msg.Text, "text")
 }
 
 func TestEmailLimits(t *testing.T) {
@@ -351,9 +297,7 @@ func TestEmailLimits(t *testing.T) {
 		return s
 	}
 	pages, err := config.ParsePages([]byte(pagesJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	d := summaryData{
 		Sets:  []store.SetInfo{set("s1", 3), set("s2", 1), set("s3", 1), set("s4", 1)},
 		Pages: pages, Location: zone,
@@ -396,9 +340,7 @@ Files: 0 complete, 0 B. 1 cancelled.
 
 Not shown, because the email would be too large: 2 upload sets. See the meta.json file in each upload set's folder.
 `
-	if text != want {
-		t.Errorf("text\ngot:\n%s\nwant:\n%s", text, want)
-	}
+	assert.Equal(t, want, text, "text")
 }
 
 func TestEmailWithTheLargestSetsIsSmall(t *testing.T) {
@@ -414,14 +356,10 @@ func TestEmailWithTheLargestSetsIsSmall(t *testing.T) {
 			Form: map[string]string{"name": long, "comments": long}, Files: files})
 	}
 	pages, err := config.ParsePages([]byte(pagesJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	d := summaryData{Sets: sets, Pages: pages, Location: zone}
 
 	_, text := d.format()
 
-	if len(text) > 2_000_000 {
-		t.Errorf("the email is %d bytes", len(text))
-	}
+	assert.LessOrEqual(t, len(text), 2_000_000, "email size in bytes")
 }
