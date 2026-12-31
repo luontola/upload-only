@@ -2,9 +2,11 @@ package config
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func env(vars map[string]string) func(string) string {
@@ -13,20 +15,14 @@ func env(vars map[string]string) func(string) string {
 
 func TestFromEnvDefaults(t *testing.T) {
 	cfg, err := FromEnv(env(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	got := fmt.Sprintf("%+v", *cfg)
 	want := "{ListenAddr::8080 DataDir:./tmp/data ConfigFile:./config.json MinFreeBytes:10000000000 " +
 		"ChunkSize:16777216 MaxFilesPerSet:1000 TrustedProxies:[] SetOpenDuration:1h0m0s IncompleteSetTimeout:6h0m0s " +
 		"MailgunAPIBase:https://api.eu.mailgun.net MailgunDomain: MailgunAPIKey: NotifyFrom: NotifyTo: NotifyMinInterval:12h0m0s}"
-	if got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
-	}
-	if cfg.NotifyEnabled() {
-		t.Error("NotifyEnabled: got true, want false")
-	}
+	assert.Equal(t, want, got)
+	assert.False(t, cfg.NotifyEnabled(), "NotifyEnabled")
 }
 
 func TestFromEnv(t *testing.T) {
@@ -47,24 +43,17 @@ func TestFromEnv(t *testing.T) {
 		"NOTIFY_TO":              "owner@example.com",
 		"NOTIFY_MIN_INTERVAL":    "24h",
 	}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	got := fmt.Sprintf("%+v", *cfg)
 	want := "{ListenAddr:127.0.0.1:9000 DataDir:/data ConfigFile:/data/config.json MinFreeBytes:0 " +
 		"ChunkSize:1024 MaxFilesPerSet:50 TrustedProxies:[10.0.0.0/8 172.16.0.1/32] SetOpenDuration:30m0s IncompleteSetTimeout:1m30s " +
 		"MailgunAPIBase:https://api.mailgun.net MailgunDomain:mg.example.com MailgunAPIKey:(secret) " +
 		"NotifyFrom:Upload Only <uploads@mg.example.com> NotifyTo:owner@example.com NotifyMinInterval:24h0m0s}"
-	if got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
-	}
-	if !cfg.NotifyEnabled() || cfg.MailgunAPIKey != "key-123" {
-		t.Errorf("NotifyEnabled: got %v, API key %q", cfg.NotifyEnabled(), string(cfg.MailgunAPIKey))
-	}
-	if cfg.IncompleteSetTimeout != 90*time.Second {
-		t.Errorf("IncompleteSetTimeout: got %v", cfg.IncompleteSetTimeout)
-	}
+	assert.Equal(t, want, got)
+	assert.True(t, cfg.NotifyEnabled(), "NotifyEnabled")
+	assert.Equal(t, "key-123", string(cfg.MailgunAPIKey), "API key")
+	assert.Equal(t, 90*time.Second, cfg.IncompleteSetTimeout, "IncompleteSetTimeout")
 }
 
 func TestFromEnvErrors(t *testing.T) {
@@ -85,16 +74,14 @@ func TestFromEnvErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.key+"="+tt.value, func(t *testing.T) {
 			_, err := FromEnv(env(map[string]string{tt.key: tt.value}))
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("got %v, want an error with %q", err, tt.wantErr)
-			}
+			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
 }
 
 func TestFromEnvReportsAllErrors(t *testing.T) {
 	_, err := FromEnv(env(map[string]string{"CHUNK_SIZE": "x", "SET_OPEN_DURATION": "y"}))
-	if err == nil || !strings.Contains(err.Error(), "CHUNK_SIZE") || !strings.Contains(err.Error(), "SET_OPEN_DURATION") {
-		t.Errorf("got %v, want errors for both variables", err)
-	}
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "CHUNK_SIZE")
+	assert.ErrorContains(t, err, "SET_OPEN_DURATION")
 }

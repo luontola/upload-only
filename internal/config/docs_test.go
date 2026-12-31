@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // notReadByConfig are documented variables that the app does not read through FromEnv.
@@ -27,9 +30,7 @@ func TestReadmeDocumentsTheEnvironmentVariables(t *testing.T) {
 		read[key] = true
 		return dockerEnv[key]
 	})
-	if err != nil {
-		t.Fatalf("the Dockerfile's ENV values are invalid: %v", err)
-	}
+	require.NoError(t, err, "the Dockerfile's ENV values are invalid")
 
 	var documented []string
 	for name := range readme {
@@ -38,13 +39,9 @@ func TestReadmeDocumentsTheEnvironmentVariables(t *testing.T) {
 		}
 	}
 	slices.Sort(documented)
-	if got := slices.Sorted(maps.Keys(read)); !slices.Equal(documented, got) {
-		t.Errorf("variables\nin README.md:   %v\nread by config: %v", documented, got)
-	}
+	assert.Equal(t, slices.Sorted(maps.Keys(read)), documented, "README.md must document the variables that config reads")
 	for name := range dockerEnv {
-		if !read[name] {
-			t.Errorf("the Dockerfile sets %s, but the config does not read it", name)
-		}
+		assert.True(t, read[name], "the Dockerfile sets %s, but the config does not read it", name)
 	}
 
 	for name, def := range readme {
@@ -54,10 +51,8 @@ func TestReadmeDocumentsTheEnvironmentVariables(t *testing.T) {
 		env := maps.Clone(dockerEnv)
 		env[name] = def
 		got, err := FromEnv(func(key string) string { return env[key] })
-		if err != nil {
-			t.Errorf("README.md: the default of %s is %q, which is invalid: %v", name, def, err)
-		} else if !reflect.DeepEqual(got, want) {
-			t.Errorf("README.md: the default of %s is %q, but it is not the default\nwith it: %+v\ndefault: %+v", name, def, *got, *want)
+		if assert.NoError(t, err, "README.md: the default of %s is %q, which is invalid", name, def) {
+			assert.Equal(t, want, got, "README.md: the default of %s is %q, but it is not the default", name, def)
 		}
 	}
 }
@@ -68,9 +63,7 @@ var dockerEnvLine = regexp.MustCompile(`^ENV ([A-Z0-9_]+)=(\S*)$`)
 func readDockerfileEnv(t *testing.T, path string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	env := map[string]string{}
 	for line := range strings.Lines(string(data)) {
 		line = strings.TrimSpace(line)
@@ -78,9 +71,7 @@ func readDockerfileEnv(t *testing.T, path string) map[string]string {
 			continue
 		}
 		m := dockerEnvLine.FindStringSubmatch(line)
-		if m == nil {
-			t.Fatalf("%s: use one variable for each ENV line, as in ENV NAME=value: %q", path, line)
-		}
+		require.NotNil(t, m, "%s: use one variable for each ENV line, as in ENV NAME=value: %q", path, line)
 		env[m[1]] = m[2]
 	}
 	return env
@@ -96,9 +87,7 @@ var (
 func readReadmeEnv(t *testing.T, path string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	env := map[string]string{}
 	for line := range strings.Lines(string(data)) {
 		m := readmeEnvRow.FindStringSubmatch(line)
@@ -111,9 +100,7 @@ func readReadmeEnv(t *testing.T, path string) map[string]string {
 		}
 		env[m[1]] = def
 	}
-	if len(env) == 0 {
-		t.Fatalf("%s: the environment variable table was not found", path)
-	}
+	require.NotEmpty(t, env, "%s: the environment variable table was not found", path)
 	return env
 }
 
@@ -123,9 +110,7 @@ var readmeKeyRow = regexp.MustCompile("^\\| `([a-z][A-Za-z0-9]*)` \\|")
 // as a page and a field of the page config.
 func TestReadmeDocumentsThePageConfig(t *testing.T) {
 	data, err := os.ReadFile("../../README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var documented []string
 	for line := range strings.Lines(string(data)) {
 		if m := readmeKeyRow.FindStringSubmatch(line); m != nil {
@@ -142,7 +127,5 @@ func TestReadmeDocumentsThePageConfig(t *testing.T) {
 	}
 	slices.Sort(keys)
 
-	if !slices.Equal(documented, keys) {
-		t.Errorf("page config keys\nin README.md: %v\nin the code:  %v", documented, keys)
-	}
+	assert.Equal(t, keys, documented, "README.md must document the page config keys that the code reads")
 }

@@ -1,43 +1,35 @@
 package config
 
 import (
-	"slices"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLoadPagesExample(t *testing.T) {
 	pages, err := LoadPages("../../config.example.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	page, ok := pages.Page("tdd")
-	if !ok {
-		t.Fatal("page tdd not found")
-	}
-	if page.Title != "Upload to TDD MOOC" {
-		t.Errorf("title: got %q", page.Title)
-	}
-	if len(page.Fields) != 2 || !page.Fields[1].FolderName || !page.Fields[1].Required {
-		t.Errorf("fields: got %+v", page.Fields)
-	}
-	if page.Unlisted {
-		t.Error("page tdd is unlisted")
-	}
-	if page, ok := pages.Page("private-7f3k9q2x"); !ok || !page.Unlisted {
-		t.Errorf("the unlisted page: got %+v, %v", page, ok)
-	}
-	if _, ok := pages.Page("nope"); ok {
-		t.Error("unknown page was found")
-	}
+	require.True(t, ok, "page tdd not found")
+	assert.Equal(t, "Upload to TDD MOOC", page.Title, "title")
+	require.Len(t, page.Fields, 2, "fields")
+	assert.True(t, page.Fields[1].FolderName, "fields[1].FolderName")
+	assert.True(t, page.Fields[1].Required, "fields[1].Required")
+	assert.False(t, page.Unlisted, "page tdd is unlisted")
+
+	unlisted, ok := pages.Page("private-7f3k9q2x")
+	assert.True(t, ok, "the unlisted page was not found")
+	assert.True(t, unlisted.Unlisted, "the unlisted page is listed")
+
+	_, ok = pages.Page("nope")
+	assert.False(t, ok, "unknown page was found")
 }
 
 func TestLoadPagesMissingFile(t *testing.T) {
 	_, err := LoadPages("no-such-file.json")
-	if err == nil || !strings.Contains(err.Error(), "no-such-file.json") {
-		t.Errorf("got %v, want an error that names the file", err)
-	}
+	assert.ErrorContains(t, err, "no-such-file.json", "want an error that names the file")
 }
 
 func TestParsePagesErrors(t *testing.T) {
@@ -74,12 +66,8 @@ func TestParsePagesErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := ParsePages([]byte(tt.json))
-			if err == nil {
-				t.Fatalf("got no error, want %q", tt.wantErr)
-			}
-			if !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("got error %q, want %q", err, tt.wantErr)
-			}
+			require.Error(t, err)
+			assert.ErrorContains(t, err, tt.wantErr)
 		})
 	}
 }
@@ -88,9 +76,7 @@ func TestParsePagesSameFieldNameOnDifferentPages(t *testing.T) {
 	_, err := ParsePages([]byte(`{"pages": [
 		{"path": "a", "title": "A", "fields": [{"name": "x", "label": "X", "type": "text"}]},
 		{"path": "b", "title": "B", "fields": [{"name": "x", "label": "X", "type": "textarea"}]}]}`))
-	if err != nil {
-		t.Error(err)
-	}
+	assert.NoError(t, err)
 }
 
 func TestListedPages(t *testing.T) {
@@ -98,29 +84,21 @@ func TestListedPages(t *testing.T) {
 		{"path": "a", "title": "A"},
 		{"path": "b", "title": "B", "unlisted": true},
 		{"path": "c", "title": "C", "unlisted": false}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
 	var got []string
 	for _, page := range pages.ListedPages() {
 		got = append(got, page.Path)
 	}
-	if want := []string{"a", "c"}; !slices.Equal(got, want) {
-		t.Errorf("listed pages: got %v, want %v", got, want)
-	}
-	if page, ok := pages.Page("b"); !ok || !page.Unlisted {
-		t.Errorf("an unlisted page must still be found: got %+v, %v", page, ok)
-	}
+	assert.Equal(t, []string{"a", "c"}, got, "listed pages")
+	page, ok := pages.Page("b")
+	assert.True(t, ok, "an unlisted page must still be found")
+	assert.True(t, page.Unlisted, "page b is listed")
 }
 
 func TestListedPagesWhenAllAreUnlisted(t *testing.T) {
 	pages, err := ParsePages([]byte(`{"pages": [{"path": "a", "title": "A", "unlisted": true}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
-	if got := pages.ListedPages(); len(got) != 0 {
-		t.Errorf("listed pages: got %+v, want none", got)
-	}
+	assert.Empty(t, pages.ListedPages(), "listed pages")
 }
