@@ -37,12 +37,14 @@ templ layout(title, tagline string) {
 
 templ HomePage(pages []config.Page) {
 	@layout("Upload Only", "Web app for uploading large files. There is no download.") {
-		<h2>Upload pages</h2>
-		<ul id="pages">
-			for _, page := range pages {
-				<li><a href={ templ.SafeURL("/" + page.Path) }>{ page.Title }</a></li>
-			}
-		</ul>
+		if len(pages) > 0 {
+			<h2>Upload pages</h2>
+			<ul id="pages">
+				for _, page := range pages {
+					<li><a href={ templ.SafeURL("/" + page.Path) }>{ page.Title }</a></li>
+				}
+			</ul>
+		}
 	}
 }
 

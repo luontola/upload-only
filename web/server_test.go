@@ -21,7 +21,8 @@ func testPages(t *testing.T) *config.Pages {
 		{"path": "me", "title": "Upload to Me", "fields": [
 			{"name": "name", "label": "Your name", "type": "text", "required": true, "folderName": true},
 			{"name": "comments", "label": "Comments", "type": "textarea"}]},
-		{"path": "other", "title": "Upload <Other>"}]}`))
+		{"path": "other", "title": "Upload <Other>"},
+		{"path": "secret", "title": "Upload to Secret", "unlisted": true}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +76,26 @@ func TestHomePageListsThePages(t *testing.T) {
 		"## Upload pages " +
 		"* Upload to Me " +
 		"* Upload <Other> " +
+		footer)
+	if got != want {
+		t.Errorf("page content\ngot  %q\nwant %q", got, want)
+	}
+}
+
+func TestHomePageWithoutListedPages(t *testing.T) {
+	pages, err := config.ParsePages([]byte(`{"pages": [{"path": "secret", "title": "Secret", "unlisted": true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := testOptions(t)
+	opts.Pages = pages
+	rec := httptest.NewRecorder()
+	NewHandler(opts).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	got := htmltest.Visualize(rec.Body.String())
+	want := htmltest.NormalizeWhitespace("Upload Only " +
+		"# Upload Only " +
+		"Web app for uploading large files. There is no download. " +
 		footer)
 	if got != want {
 		t.Errorf("page content\ngot  %q\nwant %q", got, want)

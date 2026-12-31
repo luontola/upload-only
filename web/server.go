@@ -57,7 +57,7 @@ func NewHandler(opts Options) http.Handler {
 	page := func(h http.Handler) http.Handler {
 		return noCache(withSession(opts.TrustedProxies, h))
 	}
-	mux.Handle("GET /{$}", page(templ.Handler(HomePage(opts.Pages.Pages))))
+	mux.Handle("GET /{$}", page(templ.Handler(HomePage(opts.Pages.ListedPages()))))
 	mux.Handle("GET /{page}", page(http.HandlerFunc(opts.uploadPage)))
 	mux.Handle("GET /{page}/sets/{uploadID}", page(http.HandlerFunc(opts.setCardFragment)))
 	mux.Handle("GET /{page}/new-set", page(http.HandlerFunc(opts.newSetFragment)))
