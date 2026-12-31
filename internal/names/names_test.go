@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestFileName(t *testing.T) {
@@ -48,12 +50,8 @@ func TestFileName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := FileName(tt.input)
-			if got != tt.want {
-				t.Errorf("FileName(%q)\ngot  %q\nwant %q", tt.input, got, tt.want)
-			}
-			if len(got) > MaxBytes {
-				t.Errorf("too long: %d bytes", len(got))
-			}
+			assert.Equal(t, tt.want, got, "FileName(%q)", tt.input)
+			assert.LessOrEqual(t, len(got), MaxBytes, "length in bytes")
 		})
 	}
 }
@@ -75,9 +73,7 @@ func TestFolderName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := FolderName(tt.input); got != tt.want {
-				t.Errorf("FolderName(%q)\ngot  %q\nwant %q", tt.input, got, tt.want)
-			}
+			assert.Equal(t, tt.want, FolderName(tt.input), "FolderName(%q)", tt.input)
 		})
 	}
 }
@@ -86,9 +82,7 @@ func TestSetAdd(t *testing.T) {
 	s := NewSet("meta.json")
 	add := func(name, want string) {
 		t.Helper()
-		if got := s.Add(name); got != want {
-			t.Errorf("Add(%q): got %q, want %q", name, got, want)
-		}
+		assert.Equal(t, want, s.Add(name), "Add(%q)", name)
 	}
 
 	add("a.txt", "a.txt")
@@ -113,18 +107,12 @@ func TestSetAddManySameNames(t *testing.T) {
 	for range 20_000 {
 		got = s.Add("file")
 	}
-	if got != "file (19999)" {
-		t.Errorf("last: got %q", got)
-	}
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
-		t.Errorf("too slow: %v", elapsed)
-	}
+	assert.Equal(t, "file (19999)", got, "last")
+	assert.LessOrEqual(t, time.Since(start), 5*time.Second, "too slow")
 	// A number that was used by an explicit name is skipped.
 	s = NewSet("a (2).txt")
 	for _, want := range []string{"a.txt", "a (1).txt", "a (3).txt"} {
-		if got := s.Add("a.txt"); got != want {
-			t.Errorf("got %q, want %q", got, want)
-		}
+		assert.Equal(t, want, s.Add("a.txt"))
 	}
 }
 
@@ -132,24 +120,14 @@ func TestSetAddLongName(t *testing.T) {
 	s := NewSet()
 	long := strings.Repeat("a", 196) + ".txt"
 
-	if got := s.Add(long); got != long {
-		t.Errorf("first: got %q", got)
-	}
+	assert.Equal(t, long, s.Add(long), "first")
 	got := s.Add(long)
-	if want := strings.Repeat("a", 192) + " (1).txt"; got != want {
-		t.Errorf("second: got %q, want %q", got, want)
-	}
-	if len(got) > MaxBytes {
-		t.Errorf("too long: %d bytes", len(got))
-	}
+	assert.Equal(t, strings.Repeat("a", 192)+" (1).txt", got, "second")
+	assert.LessOrEqual(t, len(got), MaxBytes, "length in bytes")
 }
 
 func TestSetHas(t *testing.T) {
 	s := NewSet("Video.MP4")
-	if !s.Has("video.mp4") {
-		t.Error("Has is not case-insensitive")
-	}
-	if s.Has("other.mp4") {
-		t.Error("Has finds a name that is not in the set")
-	}
+	assert.True(t, s.Has("video.mp4"), "Has is not case-insensitive")
+	assert.False(t, s.Has("other.mp4"), "Has finds a name that is not in the set")
 }
